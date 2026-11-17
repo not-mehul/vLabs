@@ -9,7 +9,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // root, `node --watch` inside server/, or systemd with WorkingDirectory=…).
 // Real environment variables always win over the file (dotenv never
 // overrides), which is what systemd's EnvironmentFile and CI rely on.
-dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
+// `quiet`: dotenv 17+ prints a banner on every load, which would land in the
+// journal (and in every CLI command's output) as noise.
+dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env'), quiet: true });
 
 /**
  * Centralised runtime configuration.
