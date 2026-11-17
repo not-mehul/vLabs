@@ -72,7 +72,7 @@ const studioHost = (() => {
   }
 
   function setImages(images) {
-    templateData.images = (images || []).map(i => ({ name: i.name, url: i.url }));
+    templateData.images = (images || []).map((i) => ({ name: i.name, url: i.url }));
     renderImagesGrid();
     updateBadges();
     if (currentView === 'preview') renderParticipantPreview();
@@ -84,8 +84,10 @@ const studioHost = (() => {
     templateData = { images: [] };
     // No template: a new one, started like the Studio's own New Lab / New Exam.
     if (!template) templateData = kind === 'exam' ? createBlankExam() : createBlankTemplate();
-    else templateData = kind === 'exam' ? studioExamFromCanonical(template) : studioLabFromCanonical(template);
-    templateData.images = (images || []).map(i => ({ name: i.name, url: i.url }));
+    else
+      templateData =
+        kind === 'exam' ? studioExamFromCanonical(template) : studioLabFromCanonical(template);
+    templateData.images = (images || []).map((i) => ({ name: i.name, url: i.url }));
     historyStack = [];
     historyIndex = -1;
     resetPreviewSimulation(false);
@@ -132,14 +134,14 @@ const studioHost = (() => {
     if (!embedded || !kindLocked || kind === kindLocked) return true;
     showToast(
       `This template is ${kindLocked === 'exam' ? 'an exam' : 'a lab'}, so it cannot become ${kind === 'exam' ? 'an exam' : 'a lab'}. Start one from Templates instead.`,
-      'error'
+      'error',
     );
     return false;
   }
 
   /** Library images arriving with an imported package: the app uploads them. */
   function uploadDataUrlImages(images) {
-    post('upload-images', { files: images.map(img => dataUrlToFile(img.url, img.name)) });
+    post('upload-images', { files: images.map((img) => dataUrlToFile(img.url, img.name)) });
   }
 
   return {

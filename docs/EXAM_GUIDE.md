@@ -411,7 +411,11 @@ The exam monitor shows:
   **Correct / Incorrect / Clear** buttons, a points box for part marks and
   a marker's comment.
 
-Seat actions in the participant panel: **Change seat** (§4.2), **Reopen
+Seat actions in the participant panel: **Edit name** (correct a name typed
+wrong at join, during or after the session: the seat, answers, marks and the
+device binding stay; values worked out from the name follow it; refused when
+another seat has that name; the change is listed in the panel and the
+exports), **Change seat** (§4.2), **Reopen
 exam** (undo a submission while the session is live), **Move to another
 device** (above) and
 **Remove** (deletes a mistaken registration and its answers). After a

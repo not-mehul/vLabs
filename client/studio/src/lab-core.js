@@ -61,14 +61,19 @@ function evaluateFormulaTyped(expr, context = {}, allowedVars = null) {
 }
 
 // Evaluate all template variables in order for a given participant.
-function buildEvaluatedContext(seat = 1, firstName = 'Mary-Jane', lastName = "O'Neil", extraCaptures = {}) {
+function buildEvaluatedContext(
+  seat = 1,
+  firstName = 'Mary-Jane',
+  lastName = "O'Neil",
+  extraCaptures = {},
+) {
   const ctx = {
     seat: Number(seat) || 1,
     first_name: String(firstName ?? 'Mary-Jane').trim(),
-    last_name: String(lastName ?? "O'Neil").trim()
+    last_name: String(lastName ?? "O'Neil").trim(),
   };
   const allowed = new Set();
-  (templateData.variables || []).forEach(v => {
+  (templateData.variables || []).forEach((v) => {
     const name = (v.name || '').trim();
     if (!name) return;
     const res = evaluateFormulaTyped(v.expression, ctx, allowed);
@@ -100,7 +105,8 @@ function matchPatternMask(rawInput, pattern) {
   } catch (err) {
     return { matched: false, canonical: '', error: err.message };
   }
-  if (!String(rawInput ?? '').trim()) return { matched: false, canonical: '', error: 'Input is empty' };
+  if (!String(rawInput ?? '').trim())
+    return { matched: false, canonical: '', error: 'Input is empty' };
   const canonical = matchMask(compiled, rawInput);
   return canonical === null
     ? { matched: false, canonical: '', error: 'Does not match pattern mask' }
@@ -117,7 +123,11 @@ function verifyCheckpointSubmission(cp, userInput, context) {
     const res = matchPatternMask(raw, cp.pattern || '');
     if (!res.matched) {
       const hint = cp.placeholder ? ` (${substitutePlaceholders(cp.placeholder, context)})` : '';
-      return { matched: false, canonical: '', error: `That doesn't look like the expected format${hint}.` };
+      return {
+        matched: false,
+        canonical: '',
+        error: `That doesn't look like the expected format${hint}.`,
+      };
     }
     return { matched: true, canonical: res.canonical };
   }
@@ -128,7 +138,11 @@ function verifyCheckpointSubmission(cp, userInput, context) {
     const resolved = substitutePlaceholders(authored, context).trim();
     if (want && normaliseAnswer(resolved) === want) return { matched: true, canonical: resolved };
   }
-  return { matched: false, canonical: '', error: 'Incorrect answer. Check your work or open a hint.' };
+  return {
+    matched: false,
+    canonical: '',
+    error: 'Incorrect answer. Check your work or open a hint.',
+  };
 }
 
 /**
@@ -158,7 +172,11 @@ function substitutePlaceholders(text, context = {}) {
 
 /** Library images by lower-cased name, as vLabs resolves them. */
 function imageUrlMap() {
-  return new Map((templateData.images || []).filter(i => i.url).map(i => [String(i.name).toLowerCase(), i.url]));
+  return new Map(
+    (templateData.images || [])
+      .filter((i) => i.url)
+      .map((i) => [String(i.name).toLowerCase(), i.url]),
+  );
 }
 
 // Placeholders first, then library images (per-seat image names work).
@@ -184,7 +202,7 @@ function vlabsSaveErrors() {
   } catch (err) {
     return [`The template could not be serialised: ${err.message}`];
   }
-  const imageNames = (templateData.images || []).map(i => i.name);
+  const imageNames = (templateData.images || []).map((i) => i.name);
   try {
     if (isExamMode()) validateExamPayload(payload, { imageNames });
     else validateTemplatePayload(payload, { imageNames });

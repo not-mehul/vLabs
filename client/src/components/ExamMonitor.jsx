@@ -7,6 +7,7 @@ import { useInstructorApi } from '../hooks/useInstructorApi.js';
 import Markdown from './Markdown.jsx';
 import Icon from './Icon.jsx';
 import SeatChange from './SeatChange.jsx';
+import NameEdit, { NameChanges } from './NameEdit.jsx';
 import SectionFlow, { timeRowClass, timeAgainst } from './SectionFlow.jsx';
 import SectionDrawer from './SectionDrawer.jsx';
 
@@ -360,6 +361,17 @@ function ParticipantExamDrawer({ sessionId, participantId, active, readOnly, onC
 
           {!readOnly && (
             <div className="drawer__actions">
+              <NameEdit
+                firstName={d.first_name}
+                lastName={d.last_name}
+                onSave={async (names) => {
+                  setActionError('');
+                  await call((t) => api.renameParticipant(t, sessionId, participantId, names));
+                  await reload();
+                  onChanged();
+                }}
+                onError={setActionError}
+              />
               <SeatChange
                 name={d.name}
                 seatNumber={d.seat_number}
@@ -395,6 +407,8 @@ function ParticipantExamDrawer({ sessionId, participantId, active, readOnly, onC
             </div>
           )}
           {actionError && <p className="form__error">{actionError}</p>}
+
+          <NameChanges changes={d.name_changes} />
 
           {d.section_times?.length > 0 && (
             <section className="drawer__section">

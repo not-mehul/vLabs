@@ -20,6 +20,7 @@ import Icon from '../components/Icon.jsx';
 import Menu from '../components/Menu.jsx';
 import ExamMonitor from '../components/ExamMonitor.jsx';
 import SeatChange from '../components/SeatChange.jsx';
+import NameEdit, { NameChanges } from '../components/NameEdit.jsx';
 import SectionFlow, { timeRowClass, timeAgainst } from '../components/SectionFlow.jsx';
 import JoinFailures from '../components/JoinFailures.jsx';
 import SectionDrawer from '../components/SectionDrawer.jsx';
@@ -196,6 +197,16 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
 
             {!readOnly && (
               <div className="drawer__actions">
+                <NameEdit
+                  firstName={d.first_name}
+                  lastName={d.last_name}
+                  onSave={async (names) => {
+                    await call((t) => api.renameParticipant(t, sessionId, participantId, names));
+                    await load();
+                    onChanged();
+                  }}
+                  onError={setError}
+                />
                 <SeatChange
                   name={d.name}
                   seatNumber={d.seat_number}
@@ -227,6 +238,8 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
                 )}
               </p>
             )}
+
+            <NameChanges changes={d.name_changes} />
 
             <section className="drawer__section">
               <h3>Time per section</h3>

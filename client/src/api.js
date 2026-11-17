@@ -135,6 +135,18 @@ export const resumeKeys = {
       /* storage unavailable: the seat can still be released by the instructor */
     }
   },
+  /**
+   * The instructor corrected the name of this device's seat: keep its key
+   * under the new name, so rejoining with it on this device still resumes.
+   */
+  rename(roomCode, from, to) {
+    try {
+      const old = this.get(roomCode, from.first_name, from.last_name);
+      if (old) this.set(roomCode, to.first_name, to.last_name, old);
+    } catch {
+      /* the instructor can still release the seat */
+    }
+  },
 };
 
 /**
@@ -248,6 +260,13 @@ export const api = {
       token,
     }),
   /** Labs and exams: give the participant another seat number (and so that seat's values). */
+  /** Owner only: correct a participant's name ({ first_name, last_name }); 409 NAME_IN_USE on a clash. */
+  renameParticipant: (token, sessionId, participantId, names) =>
+    request(`/sessions/${sessionId}/participants/${participantId}/name`, {
+      method: 'PUT',
+      body: names,
+      token,
+    }),
   changeSeat: (token, sessionId, participantId, seatNumber) =>
     request(`/sessions/${sessionId}/participants/${participantId}/seat`, {
       method: 'PUT',

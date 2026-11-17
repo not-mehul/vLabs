@@ -173,3 +173,27 @@ test('participants CSV: an optional section keeps its time column, labelled _opt
   assert.ok(i > 0, cols.join(','));
   assert.equal(csv[1].split(',')[i], '120');
 });
+
+test('participants CSV lists name corrections in one cell', () => {
+  const renamed = {
+    ...doc,
+    participants: doc.participants.map((p, i) =>
+      i === 0
+        ? {
+            ...p,
+            name_changes: [
+              {
+                from: { first_name: 'Ada', last_name: 'Lovelase' },
+                to: { first_name: 'Ada', last_name: 'Lovelace' },
+                by: 'instructor',
+                at: '2026-11-17T10:00:00.000Z',
+              },
+            ],
+          }
+        : p,
+    ),
+  };
+  const csv = participantsToCsv(renamed);
+  assert.match(csv.split('\n')[0], /,last_name,name_changes,status,/);
+  assert.match(csv, /Ada Lovelase → Ada Lovelace \(instructor, 2026-11-17T10:00:00\.000Z\)/);
+});

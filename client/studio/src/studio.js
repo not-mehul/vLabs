@@ -4,28 +4,28 @@ const STUDIO_VERSION = __STUDIO_VERSION__;
 // --- Application State Model ---
 function createBlankTemplate() {
   return {
-    title: "Untitled Lab",
-    description: "",
+    title: 'Untitled Lab',
+    description: '',
     variables: [],
     content: [
       {
-        title: "Section 1 · Briefing",
+        title: 'Section 1 · Briefing',
         collapsed: false,
         steps: [
           {
-            type: "info",
-            title: "Welcome",
-            body: "Welcome, {{ FIRST_NAME }} (Seat {{ SEAT_ID }})! Review these instructions before proceeding.",
+            type: 'info',
+            title: 'Welcome',
+            body: 'Welcome, {{ FIRST_NAME }} (Seat {{ SEAT_ID }})! Review these instructions before proceeding.',
             collapsed: false,
             previewOpen: false,
             hints: [],
-            solution: "",
-            checkpoint: null
-          }
-        ]
-      }
+            solution: '',
+            checkpoint: null,
+          },
+        ],
+      },
     ],
-    images: []
+    images: [],
   };
 }
 
@@ -42,11 +42,11 @@ let confirmModalCallback = null;
 let previewState = {
   progressiveGate: false,
   clearedCheckpoints: {}, // key: `${sIdx}-${stIdx}` -> boolean
-  openedHints: {},        // key: `${sIdx}-${stIdx}-${hIdx}` -> boolean
-  revealedSolutions: {},  // key: `${sIdx}-${stIdx}` -> boolean
-  captures: {},           // key: captureVarName -> canonical string
-  feedback: {},           // key: `${sIdx}-${stIdx}` -> { ok: boolean, msg: string }
-  inputValues: {}         // key: `${sIdx}-${stIdx}` -> string
+  openedHints: {}, // key: `${sIdx}-${stIdx}-${hIdx}` -> boolean
+  revealedSolutions: {}, // key: `${sIdx}-${stIdx}` -> boolean
+  captures: {}, // key: captureVarName -> canonical string
+  feedback: {}, // key: `${sIdx}-${stIdx}` -> { ok: boolean, msg: string }
+  inputValues: {}, // key: `${sIdx}-${stIdx}` -> string
 };
 
 // --- Undo / Redo Ring-Buffer History Stack ---
@@ -63,7 +63,7 @@ function cloneStateForHistory(data) {
     description: data.description,
     variables: data.variables,
     content: data.content,
-    images: data.images
+    images: data.images,
   });
 }
 
@@ -153,14 +153,22 @@ function autoGrowTextarea(el, minHeight = 60) {
 
 function autoGrowAllTextareas(parent = document) {
   requestAnimationFrame(() => {
-    const textareas = parent.querySelectorAll ? parent.querySelectorAll('textarea.autogrow-textarea') : [];
-    textareas.forEach(ta => autoGrowTextarea(ta));
+    const textareas = parent.querySelectorAll
+      ? parent.querySelectorAll('textarea.autogrow-textarea')
+      : [];
+    textareas.forEach((ta) => autoGrowTextarea(ta));
   });
 }
 
 // --- Custom Confirmation Modal Helper ---
-function openConfirmModal({ title = 'Confirm Action', message = 'Are you sure?', confirmText = 'Confirm', onConfirm = null }) {
-  document.getElementById('confirmModalTitle').innerHTML = `<i class="ph-bold ph-warning text-amber-500"></i> ${escapeHtml(title)}`;
+function openConfirmModal({
+  title = 'Confirm Action',
+  message = 'Are you sure?',
+  confirmText = 'Confirm',
+  onConfirm = null,
+}) {
+  document.getElementById('confirmModalTitle').innerHTML =
+    `<i class="ph-bold ph-warning text-amber-500"></i> ${escapeHtml(title)}`;
   document.getElementById('confirmModalMessage').textContent = message;
   const btn = document.getElementById('confirmModalActionBtn');
   btn.textContent = confirmText;
@@ -189,13 +197,16 @@ function promptNewBlankLab() {
     onConfirm: () => {
       if (!studioHost.allowsKind('lab')) return;
       if (!studioHost.embedded) studioDocs.startNew();
-      templateData = { ...createBlankTemplate(), images: studioHost.embedded ? templateData.images || [] : [] };
+      templateData = {
+        ...createBlankTemplate(),
+        images: studioHost.embedded ? templateData.images || [] : [],
+      };
       resetPreviewSimulation(false);
       pushHistorySnapshot(true);
       refreshAllActiveViews();
       scheduleAutoSave();
       showToast('Started a new blank lab template', 'success');
-    }
+    },
   });
 }
 
@@ -210,7 +221,7 @@ function loadAppSettings() {
     const saved = JSON.parse(localStorage.getItem('vlabs_studio_settings') || 'null');
     if (!saved || typeof saved !== 'object') return;
     if (saved.theme === 'dark' || saved.theme === 'light') appSettings.theme = saved.theme;
-    if (Object.keys(saved).some(k => k !== 'theme')) saveAppSettings();
+    if (Object.keys(saved).some((k) => k !== 'theme')) saveAppSettings();
   } catch (_) {}
 }
 
@@ -247,29 +258,49 @@ function toggleSidebarCollapse() {
   if (isSidebarCollapsed) {
     sidebar.classList.remove('w-60');
     sidebar.classList.add('w-14');
-    labels.forEach(l => l.classList.add('hidden'));
+    labels.forEach((l) => l.classList.add('hidden'));
     outlineContainer?.classList.add('hidden');
   } else {
     sidebar.classList.remove('w-14');
     sidebar.classList.add('w-60');
-    labels.forEach(l => l.classList.remove('hidden'));
+    labels.forEach((l) => l.classList.remove('hidden'));
     outlineContainer?.classList.remove('hidden');
   }
 }
 
 function switchView(viewName) {
   currentView = viewName;
-  ['builder', 'variables', 'dependencies', 'images', 'preview', 'validate'].forEach(v => {
+  ['builder', 'variables', 'dependencies', 'images', 'preview', 'validate'].forEach((v) => {
     const el = document.getElementById(`view-${v}`);
     const nav = document.getElementById(`nav-${v}`);
     if (v === viewName) {
       el?.classList.remove('hidden');
-      nav?.classList.add('bg-slate-100', 'dark:bg-white/[0.08]', 'text-slate-900', 'dark:text-white');
-      nav?.classList.remove('text-slate-500', 'dark:text-slate-400', 'hover:bg-slate-50', 'dark:hover:bg-white/[0.04]');
+      nav?.classList.add(
+        'bg-slate-100',
+        'dark:bg-white/[0.08]',
+        'text-slate-900',
+        'dark:text-white',
+      );
+      nav?.classList.remove(
+        'text-slate-500',
+        'dark:text-slate-400',
+        'hover:bg-slate-50',
+        'dark:hover:bg-white/[0.04]',
+      );
     } else {
       el?.classList.add('hidden');
-      nav?.classList.remove('bg-slate-100', 'dark:bg-white/[0.08]', 'text-slate-900', 'dark:text-white');
-      nav?.classList.add('text-slate-500', 'dark:text-slate-400', 'hover:bg-slate-50', 'dark:hover:bg-white/[0.04]');
+      nav?.classList.remove(
+        'bg-slate-100',
+        'dark:bg-white/[0.08]',
+        'text-slate-900',
+        'dark:text-white',
+      );
+      nav?.classList.add(
+        'text-slate-500',
+        'dark:text-slate-400',
+        'hover:bg-slate-50',
+        'dark:hover:bg-white/[0.04]',
+      );
     }
   });
 
@@ -289,19 +320,21 @@ function updateMetadataCharCounters() {
 
   if (tCounter) {
     tCounter.textContent = `${titleLen} / 200`;
-    tCounter.className = titleLen > 200
-      ? 'text-[10px] font-mono font-bold text-rose-600 dark:text-rose-400'
-      : titleLen > 170
-        ? 'text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400'
-        : 'text-[10px] font-mono text-slate-400';
+    tCounter.className =
+      titleLen > 200
+        ? 'text-[10px] font-mono font-bold text-rose-600 dark:text-rose-400'
+        : titleLen > 170
+          ? 'text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400'
+          : 'text-[10px] font-mono text-slate-400';
   }
   if (dCounter) {
     dCounter.textContent = `${descLen} / 1000`;
-    dCounter.className = descLen > 1000
-      ? 'text-[10px] font-mono font-bold text-rose-600 dark:text-rose-400'
-      : descLen > 850
-        ? 'text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400'
-        : 'text-[10px] font-mono text-slate-400';
+    dCounter.className =
+      descLen > 1000
+        ? 'text-[10px] font-mono font-bold text-rose-600 dark:text-rose-400'
+        : descLen > 850
+          ? 'text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400'
+          : 'text-[10px] font-mono text-slate-400';
   }
 }
 
@@ -326,7 +359,8 @@ function renderBuilder() {
 
     const secEl = document.createElement('div');
     secEl.id = `section-card-${sIdx}`;
-    secEl.className = 'bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/[0.07] rounded-xl shadow-2xs overflow-hidden transition-all';
+    secEl.className =
+      'bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-white/[0.07] rounded-xl shadow-2xs overflow-hidden transition-all';
 
     secEl.innerHTML = `
       <!-- Section Header Bar -->
@@ -377,12 +411,14 @@ function renderBuilder() {
 
     section.steps.forEach((step, stepIdx) => {
       if (step.checkpoint && step.checkpoint.capture) {
-        sampleCtx[step.checkpoint.capture] = step.checkpoint.mode === 'pattern'
-          ? (generateMaskExample(step.checkpoint.pattern) || 'SAMPLE-VAL')
-          : substitutePlaceholders(step.checkpoint.answer || 'SAMPLE-VAL', sampleCtx);
+        sampleCtx[step.checkpoint.capture] =
+          step.checkpoint.mode === 'pattern'
+            ? generateMaskExample(step.checkpoint.pattern) || 'SAMPLE-VAL'
+            : substitutePlaceholders(step.checkpoint.answer || 'SAMPLE-VAL', sampleCtx);
       }
 
-      const stepMatches = !q ||
+      const stepMatches =
+        !q ||
         (step.title || '').toLowerCase().includes(q) ||
         (step.body || '').toLowerCase().includes(q) ||
         (step.solution || '').toLowerCase().includes(q) ||
@@ -408,12 +444,13 @@ function renderBuilder() {
 function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
   const stepEl = document.createElement('div');
   stepEl.id = `step-card-${sIdx}-${stepIdx}`;
-  stepEl.className = 'bg-white dark:bg-surface-850/90 border border-slate-200/80 dark:border-white/[0.07] rounded-xl p-4 space-y-3.5 transition-all';
+  stepEl.className =
+    'bg-white dark:bg-surface-850/90 border border-slate-200/80 dark:border-white/[0.07] rounded-xl p-4 space-y-3.5 transition-all';
 
   const typeDot = {
     desk: 'bg-amber-500',
     computer: 'bg-sky-500',
-    info: 'bg-slate-400'
+    info: 'bg-slate-400',
   }[step.type || 'desk'];
 
   const isStepCollapsed = Boolean(step.collapsed);
@@ -475,7 +512,9 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
             placeholder="Write imperative instructions... (e.g. Connect the cable to port {{ PORT_NUM }})."
             data-action="update-step-body" data-sec-idx="${sIdx}" data-step-idx="${stepIdx}">${escapeHtml(step.body || '')}</textarea>
         </div>
-        ${isPreviewOpen ? `
+        ${
+          isPreviewOpen
+            ? `
           <div class="bg-slate-50/70 dark:bg-surface-900/70 border border-slate-200/80 dark:border-white/[0.07] rounded-lg p-3.5 space-y-2">
             <div class="flex items-center justify-between border-b border-slate-200/60 dark:border-white/[0.06] pb-1.5">
               <span class="text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -487,10 +526,14 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
               ${renderedInlineMd}
             </div>
           </div>
-        ` : ''}
+        `
+            : ''
+        }
       </div>
 
-      ${step.type !== 'info' ? `
+      ${
+        step.type !== 'info'
+          ? `
         <!-- Minimalist Add-Ons Footer: Hints, Solution & Checkpoint Gate -->
         <div class="pt-2 border-t border-slate-100 dark:border-white/[0.05] space-y-3">
 
@@ -506,11 +549,14 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
                 + Add Hint
               </button>
             </div>
-            ${(step.hints && step.hints.length > 0) ? `
+            ${
+              step.hints && step.hints.length > 0
+                ? `
               <div id="hints-list-${sIdx}-${stepIdx}" class="space-y-2">
-                ${(step.hints || []).map((hint, hIdx) => {
-                  const hintTextId = `hint-text-${sIdx}-${stepIdx}-${hIdx}`;
-                  return `
+                ${(step.hints || [])
+                  .map((hint, hIdx) => {
+                    const hintTextId = `hint-text-${sIdx}-${stepIdx}-${hIdx}`;
+                    return `
                   <div class="bg-slate-50/70 dark:bg-surface-900/60 border border-slate-200/70 dark:border-white/[0.06] border-l-2 border-l-amber-500 rounded-lg p-2.5 space-y-2">
                     <div class="flex items-center justify-between gap-2">
                       <input type="text" value="${escapeHtml(hint.label || '')}" placeholder="Question prompt (e.g. Where is the patch panel?)"
@@ -524,9 +570,13 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
                       class="autogrow-textarea w-full text-xs font-mono text-slate-700 dark:text-slate-200 bg-white dark:bg-surface-850 border border-slate-200/80 dark:border-white/[0.07] rounded-md p-2 focus:outline-none focus:border-brand-500 min-h-[3.25rem]"
                       data-action="update-hint-field" data-sec-idx="${sIdx}" data-step-idx="${stepIdx}" data-hint-idx="${hIdx}" data-field="text">${escapeHtml(hint.text || '')}</textarea>
                   </div>
-                `}).join('')}
+                `;
+                  })
+                  .join('')}
               </div>
-            ` : ''}
+            `
+                : ''
+            }
           </div>
 
           <!-- Walkthrough Solution -->
@@ -535,7 +585,7 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
               <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <i class="ph ph-check-square-offset text-emerald-500 text-xs"></i>
                 <span>Walkthrough Solution</span>
-                <span class="text-[10px] text-slate-400 dark:text-slate-500 font-normal">· ${(step.hints && step.hints.length > 0) ? 'Unlocked after hints' : 'Available immediately'}</span>
+                <span class="text-[10px] text-slate-400 dark:text-slate-500 font-normal">· ${step.hints && step.hints.length > 0 ? 'Unlocked after hints' : 'Available immediately'}</span>
               </span>
             </div>
             <textarea id="solution-${sIdx}-${stepIdx}" rows="2" placeholder="Optional step-by-step solution revealed after hints are opened..."
@@ -545,7 +595,9 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
 
           <!-- Checkpoint Gate -->
           <div>
-            ${step.checkpoint ? `
+            ${
+              step.checkpoint
+                ? `
               <div class="bg-slate-50/80 dark:bg-surface-900/80 border border-slate-200/90 dark:border-white/[0.08] border-l-2 border-l-brand-500 rounded-lg p-3.5 space-y-3">
                 <div class="flex items-center justify-between">
                   <span class="text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -574,7 +626,9 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
                   </div>
                 </div>
 
-                ${step.checkpoint.mode === 'pattern' ? `
+                ${
+                  step.checkpoint.mode === 'pattern'
+                    ? `
                   <div class="space-y-2">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div class="sm:col-span-2">
@@ -605,7 +659,8 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
                       <span id="cp-mask-test-result-${sIdx}-${stepIdx}" class="text-[10px] font-mono text-slate-400 shrink-0">Ready</span>
                     </div>
                   </div>
-                ` : `
+                `
+                    : `
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div class="sm:col-span-2">
                       <label class="block text-[10px] font-medium text-slate-400 mb-1">Expected Answer (use <code class="font-mono">|</code> for alternatives)</label>
@@ -620,7 +675,8 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
                         data-action="update-cp-field" data-sec-idx="${sIdx}" data-step-idx="${stepIdx}" data-field="capture">
                     </div>
                   </div>
-                `}
+                `
+                }
 
                 <div>
                   <label class="block text-[10px] font-medium text-slate-400 mb-1">Input Placeholder Hint</label>
@@ -629,15 +685,19 @@ function renderStepCard(parentEl, sIdx, stepIdx, step, sampleCtx) {
                     data-action="update-cp-field" data-sec-idx="${sIdx}" data-step-idx="${stepIdx}" data-field="placeholder">
                 </div>
               </div>
-            ` : `
+            `
+                : `
               <button data-action="add-checkpoint" data-sec-idx="${sIdx}" data-step-idx="${stepIdx}" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 flex items-center gap-1.5 transition">
                 <i class="ph ph-flag text-xs"></i>
                 <span>+ Add Checkpoint Gate</span>
               </button>
-            `}
+            `
+            }
           </div>
         </div>
-      ` : ''}
+      `
+          : ''
+      }
     </div>
   `;
 
@@ -677,9 +737,17 @@ function copyMaskPreviewToPlaceholder(sIdx, stepIdx) {
 function toggleAllStepPreviews() {
   let anyOpen = false;
   const items = (s) => s.items || s.steps || [];
-  templateData.content.forEach(s => items(s).forEach(st => { if (st.previewOpen) anyOpen = true; }));
+  templateData.content.forEach((s) =>
+    items(s).forEach((st) => {
+      if (st.previewOpen) anyOpen = true;
+    }),
+  );
   const nextState = !anyOpen;
-  templateData.content.forEach(s => items(s).forEach(st => { st.previewOpen = nextState; }));
+  templateData.content.forEach((s) =>
+    items(s).forEach((st) => {
+      st.previewOpen = nextState;
+    }),
+  );
   const btn = document.getElementById('toggleAllPreviewsBtn');
   if (btn) {
     btn.innerHTML = nextState
@@ -723,7 +791,9 @@ function formatCheckpointAnswers(cp) {
   const parts = [];
   if (cp.answer) parts.push(cp.answer);
   if (Array.isArray(cp.answers)) {
-    cp.answers.forEach(a => { if (a && !parts.includes(a)) parts.push(a); });
+    cp.answers.forEach((a) => {
+      if (a && !parts.includes(a)) parts.push(a);
+    });
   }
   return parts.join(' | ');
 }
@@ -741,11 +811,26 @@ function applyFormat(textareaId, fmt) {
   let cursorOffset = 0;
 
   switch (fmt) {
-    case 'bold': replacement = `**${sel || 'bold text'}**`; cursorOffset = 2; break;
-    case 'italic': replacement = `*${sel || 'italic text'}*`; cursorOffset = 1; break;
-    case 'strike': replacement = `~~${sel || 'struck text'}~~`; cursorOffset = 2; break;
-    case 'code': replacement = `\`${sel || 'code'}\``; cursorOffset = 1; break;
-    case 'codeblock': replacement = `\n\`\`\`\n${sel || 'echo "hello"'}\n\`\`\`\n`; cursorOffset = 5; break;
+    case 'bold':
+      replacement = `**${sel || 'bold text'}**`;
+      cursorOffset = 2;
+      break;
+    case 'italic':
+      replacement = `*${sel || 'italic text'}*`;
+      cursorOffset = 1;
+      break;
+    case 'strike':
+      replacement = `~~${sel || 'struck text'}~~`;
+      cursorOffset = 2;
+      break;
+    case 'code':
+      replacement = `\`${sel || 'code'}\``;
+      cursorOffset = 1;
+      break;
+    case 'codeblock':
+      replacement = `\n\`\`\`\n${sel || 'echo "hello"'}\n\`\`\`\n`;
+      cursorOffset = 5;
+      break;
     case 'table':
       replacement = `\n| Field | Value |\n| --- | --- |\n| Setting | **{{ VALUE }}** |\n`;
       cursorOffset = replacement.length;
@@ -767,7 +852,8 @@ document.addEventListener('input', (e) => {
   const target = e.target;
   const action = target.dataset.action;
   const sIdx = target.dataset.secIdx !== undefined ? parseInt(target.dataset.secIdx, 10) : null;
-  const stepIdx = target.dataset.stepIdx !== undefined ? parseInt(target.dataset.stepIdx, 10) : null;
+  const stepIdx =
+    target.dataset.stepIdx !== undefined ? parseInt(target.dataset.stepIdx, 10) : null;
 
   if (target.tagName === 'TEXTAREA' && target.classList.contains('autogrow-textarea')) {
     autoGrowTextarea(target);
@@ -827,7 +913,10 @@ document.addEventListener('input', (e) => {
     runFullValidation(false);
     scheduleAutoSave();
   } else if (action === 'update-cp-answers') {
-    const parts = target.value.split(/(?<!\\)\|/).map(s => s.replace(/\\\|/g, '|').trim()).filter(Boolean);
+    const parts = target.value
+      .split(/(?<!\\)\|/)
+      .map((s) => s.replace(/\\\|/g, '|').trim())
+      .filter(Boolean);
     templateData.content[sIdx].steps[stepIdx].checkpoint.answer = parts[0] || '';
     templateData.content[sIdx].steps[stepIdx].checkpoint.answers = parts.slice(1);
     pushHistorySnapshot();
@@ -842,7 +931,8 @@ document.addEventListener('click', (e) => {
 
   const action = target.dataset.action;
   const sIdx = target.dataset.secIdx !== undefined ? parseInt(target.dataset.secIdx, 10) : null;
-  const stepIdx = target.dataset.stepIdx !== undefined ? parseInt(target.dataset.stepIdx, 10) : null;
+  const stepIdx =
+    target.dataset.stepIdx !== undefined ? parseInt(target.dataset.stepIdx, 10) : null;
 
   if (action.startsWith('exam-')) examHandleClick(action, target, sIdx);
   else if (action === 'toggle-section') toggleSectionCollapse(sIdx);
@@ -858,7 +948,8 @@ document.addEventListener('click', (e) => {
   else if (action === 'duplicate-section') duplicateSection(sIdx);
   else if (action === 'duplicate-step') duplicateStep(sIdx, stepIdx);
   else if (action === 'add-hint') addHintToStep(sIdx, stepIdx);
-  else if (action === 'delete-hint') deleteHint(sIdx, stepIdx, parseInt(target.dataset.hintIdx, 10));
+  else if (action === 'delete-hint')
+    deleteHint(sIdx, stepIdx, parseInt(target.dataset.hintIdx, 10));
   else if (action === 'add-checkpoint') addCheckpointToStep(sIdx, stepIdx);
   else if (action === 'remove-checkpoint') removeCheckpointFromStep(sIdx, stepIdx);
 });
@@ -867,7 +958,8 @@ document.addEventListener('change', (e) => {
   const target = e.target;
   const action = target.dataset.action;
   const sIdx = target.dataset.secIdx !== undefined ? parseInt(target.dataset.secIdx, 10) : null;
-  const stepIdx = target.dataset.stepIdx !== undefined ? parseInt(target.dataset.stepIdx, 10) : null;
+  const stepIdx =
+    target.dataset.stepIdx !== undefined ? parseInt(target.dataset.stepIdx, 10) : null;
 
   if (action && action.startsWith('exam-')) {
     examHandleChange(action, target, sIdx);
@@ -906,9 +998,11 @@ function toggleStepPreview(sIdx, stepIdx) {
   renderBuilder();
 }
 function toggleAllSections(collapse) {
-  templateData.content.forEach(sec => {
+  templateData.content.forEach((sec) => {
     sec.collapsed = collapse;
-    (sec.items || sec.steps || []).forEach(st => { st.collapsed = collapse; });
+    (sec.items || sec.steps || []).forEach((st) => {
+      st.collapsed = collapse;
+    });
   });
   renderBuilder();
 }
@@ -917,16 +1011,18 @@ function addNewSection() {
   templateData.content.push({
     title: `Section ${templateData.content.length + 1}`,
     collapsed: false,
-    steps: [{
-      type: "desk",
-      title: "New Step",
-      body: "Describe action here...",
-      collapsed: false,
-      previewOpen: false,
-      hints: [],
-      solution: "",
-      checkpoint: null
-    }]
+    steps: [
+      {
+        type: 'desk',
+        title: 'New Step',
+        body: 'Describe action here...',
+        collapsed: false,
+        previewOpen: false,
+        hints: [],
+        solution: '',
+        checkpoint: null,
+      },
+    ],
   });
   pushHistorySnapshot(true);
   renderBuilder();
@@ -934,14 +1030,14 @@ function addNewSection() {
 }
 function addNewStep(sIdx) {
   templateData.content[sIdx].steps.push({
-    type: "desk",
+    type: 'desk',
     title: `Step ${templateData.content[sIdx].steps.length + 1}`,
-    body: "Describe task instructions...",
+    body: 'Describe task instructions...',
     collapsed: false,
     previewOpen: false,
     hints: [],
-    solution: "",
-    checkpoint: null
+    solution: '',
+    checkpoint: null,
   });
   pushHistorySnapshot(true);
   renderBuilder();
@@ -952,36 +1048,36 @@ function deleteSection(sIdx) {
     // The submit section stays, and so does at least one part before it.
     if (examIsSubmit(templateData.content[sIdx])) return;
     if (templateData.content.length <= 2) {
-      showToast("At least one section is required.", "error");
+      showToast('At least one section is required.', 'error');
       return;
     }
   }
   if (templateData.content.length <= 1) {
-    showToast("At least one section is required.", "error");
+    showToast('At least one section is required.', 'error');
     return;
   }
   templateData.content.splice(sIdx, 1);
   pushHistorySnapshot(true);
   renderBuilder();
   scheduleAutoSave();
-  showToast("Section deleted (Ctrl+Z to undo)", "info");
+  showToast('Section deleted (Ctrl+Z to undo)', 'info');
 }
 function deleteStep(sIdx, stepIdx) {
   if (templateData.content[sIdx].steps.length <= 1) {
-    showToast("Sections must have at least one step.", "error");
+    showToast('Sections must have at least one step.', 'error');
     return;
   }
   templateData.content[sIdx].steps.splice(stepIdx, 1);
   pushHistorySnapshot(true);
   renderBuilder();
   scheduleAutoSave();
-  showToast("Step deleted (Ctrl+Z to undo)", "info");
+  showToast('Step deleted (Ctrl+Z to undo)', 'info');
 }
 function moveSection(sIdx, dir) {
   const target = sIdx + dir;
   if (target < 0 || target >= templateData.content.length) return;
   // An exam's submit section is always last.
-  if (isExamMode() && [sIdx, target].some(i => examIsSubmit(templateData.content[i]))) return;
+  if (isExamMode() && [sIdx, target].some((i) => examIsSubmit(templateData.content[i]))) return;
   const [sec] = templateData.content.splice(sIdx, 1);
   templateData.content.splice(target, 0, sec);
   pushHistorySnapshot(true);
@@ -1001,10 +1097,12 @@ function moveStep(sIdx, stepIdx, dir) {
 function duplicateSection(sIdx) {
   if (isExamMode() && examIsSubmit(templateData.content[sIdx])) return;
   const clone = JSON.parse(JSON.stringify(templateData.content[sIdx]));
-  clone.title += " (Copy)";
+  clone.title += ' (Copy)';
   // A copy is new: it gets its own ids when saved (vLabs matches by id on push).
   delete clone.id;
-  (clone.steps || clone.items || []).forEach(it => { delete it.id; });
+  (clone.steps || clone.items || []).forEach((it) => {
+    delete it.id;
+  });
   templateData.content.splice(sIdx + 1, 0, clone);
   pushHistorySnapshot(true);
   renderBuilder();
@@ -1012,7 +1110,7 @@ function duplicateSection(sIdx) {
 }
 function duplicateStep(sIdx, stepIdx) {
   const clone = JSON.parse(JSON.stringify(templateData.content[sIdx].steps[stepIdx]));
-  clone.title += " (Copy)";
+  clone.title += ' (Copy)';
   delete clone.id; // a copy gets its own id when saved
   templateData.content[sIdx].steps.splice(stepIdx + 1, 0, clone);
   pushHistorySnapshot(true);
@@ -1023,10 +1121,10 @@ function addHintToStep(sIdx, stepIdx) {
   const step = templateData.content[sIdx].steps[stepIdx];
   if (!step.hints) step.hints = [];
   if (step.hints.length >= 20) {
-    showToast("Maximum 20 hints per step allowed.", "error");
+    showToast('Maximum 20 hints per step allowed.', 'error');
     return;
   }
-  step.hints.push({ label: "Question prompt?", text: "Walkthrough nudge..." });
+  step.hints.push({ label: 'Question prompt?', text: 'Walkthrough nudge...' });
   pushHistorySnapshot(true);
   renderBuilder();
   scheduleAutoSave();
@@ -1039,13 +1137,13 @@ function deleteHint(sIdx, stepIdx, hIdx) {
 }
 function addCheckpointToStep(sIdx, stepIdx) {
   templateData.content[sIdx].steps[stepIdx].checkpoint = {
-    prompt: "Enter value to continue",
-    placeholder: "e.g. value",
-    mode: "exact",
-    answer: "1",
+    prompt: 'Enter value to continue',
+    placeholder: 'e.g. value',
+    mode: 'exact',
+    answer: '1',
     answers: [],
-    pattern: "",
-    capture: ""
+    pattern: '',
+    capture: '',
   };
   pushHistorySnapshot(true);
   renderBuilder();
@@ -1105,9 +1203,10 @@ function jumpToStep(sIdx, stepIdx) {
   renderBuilder();
 
   requestAnimationFrame(() => {
-    const el = stepIdx !== null && stepIdx !== undefined
-      ? document.getElementById(`step-card-${sIdx}-${stepIdx}`)
-      : document.getElementById(`section-card-${sIdx}`);
+    const el =
+      stepIdx !== null && stepIdx !== undefined
+        ? document.getElementById(`step-card-${sIdx}-${stepIdx}`)
+        : document.getElementById(`section-card-${sIdx}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.classList.add('highlight-jump');
@@ -1124,7 +1223,8 @@ function handleGlobalSearch(val) {
   if (globalSearchQuery) {
     banner?.classList.remove('hidden');
     clearBtn?.classList.remove('hidden');
-    document.getElementById('searchNoticeText').textContent = `Filtering by: "${globalSearchQuery}"`;
+    document.getElementById('searchNoticeText').textContent =
+      `Filtering by: "${globalSearchQuery}"`;
   } else {
     banner?.classList.add('hidden');
     clearBtn?.classList.add('hidden');
@@ -1141,7 +1241,7 @@ function clearGlobalSearch() {
 function filterOutline(val) {
   const q = (val || '').toLowerCase();
   const btns = document.querySelectorAll('#outlineList button');
-  btns.forEach(b => {
+  btns.forEach((b) => {
     b.style.display = b.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
   });
 }
@@ -1189,7 +1289,7 @@ function computeChainedVariableResults() {
 
 function updateVariablePreviewBadgesInDom() {
   const results = computeChainedVariableResults();
-  results.forEach(r => {
+  results.forEach((r) => {
     const badgeEl = document.getElementById(`var-preview-badge-${r.idx}`);
     if (!badgeEl) return;
     if (r.nameError) {
@@ -1217,7 +1317,8 @@ function renderVariablesList() {
   results.forEach((r) => {
     const v = templateData.variables[r.idx];
     const div = document.createElement('div');
-    div.className = 'bg-slate-50 dark:bg-surface-850 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center gap-2.5';
+    div.className =
+      'bg-slate-50 dark:bg-surface-850 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center gap-2.5';
     div.innerHTML = `
       <div class="flex items-center space-x-1 shrink-0">
         <button data-on-click="moveVariable(${r.idx}, -1)" class="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Move Up">
@@ -1247,10 +1348,13 @@ function renderVariablesList() {
 
 function addNewVariable() {
   if ((templateData.variables || []).length >= 100) {
-    showToast("Maximum 100 variables allowed.", "error");
+    showToast('Maximum 100 variables allowed.', 'error');
     return;
   }
-  templateData.variables.push({ name: `VAR_${templateData.variables.length + 1}`, expression: "seat" });
+  templateData.variables.push({
+    name: `VAR_${templateData.variables.length + 1}`,
+    expression: 'seat',
+  });
   pushHistorySnapshot(true);
   renderVariablesList();
   updateBadges();
@@ -1302,7 +1406,8 @@ function analyzeTemplateDependencies() {
   const vars = templateData.variables || [];
   const varMap = new Map();
   vars.forEach((v, idx) => {
-    if (v.name) varMap.set(v.name, { ...v, idx, usedInFormulas: [], usedInSteps: [], dependsOn: [] });
+    if (v.name)
+      varMap.set(v.name, { ...v, idx, usedInFormulas: [], usedInSteps: [], dependsOn: [] });
   });
 
   // Analyze formula-to-formula dependencies
@@ -1310,7 +1415,7 @@ function analyzeTemplateDependencies() {
     if (!v.name) return;
     const entry = varMap.get(v.name);
     const ids = extractFormulaIdentifiers(v.expression || '');
-    ids.forEach(id => {
+    ids.forEach((id) => {
       if (FORMULA_BUILTINS.has(id)) {
         entry.dependsOn.push({ type: 'builtin', name: id });
       } else if (varMap.has(id) && id !== v.name) {
@@ -1328,7 +1433,7 @@ function analyzeTemplateDependencies() {
     SEAT_ID: [],
     FIRST_NAME: [],
     LAST_NAME: [],
-    FULL_NAME: []
+    FULL_NAME: [],
   };
   const undeclaredUsages = []; // { token, sIdx, stIdx, fieldLabel }
 
@@ -1356,7 +1461,7 @@ function analyzeTemplateDependencies() {
             sIdx,
             stIdx,
             usedInSteps: [],
-            outOfOrderRefs: []
+            outOfOrderRefs: [],
           });
         }
       }
@@ -1372,7 +1477,8 @@ function analyzeTemplateDependencies() {
       varMap.get(token).usedInSteps.push(refObj);
     } else if (capturesMap.has(token)) {
       const cap = capturesMap.get(token);
-      const isAfterCapture = (sIdx > cap.sIdx) || (sIdx === cap.sIdx && stIdx !== null && stIdx > cap.stIdx);
+      const isAfterCapture =
+        sIdx > cap.sIdx || (sIdx === cap.sIdx && stIdx !== null && stIdx > cap.stIdx);
       if (isAfterCapture) {
         cap.usedInSteps.push(refObj);
       } else {
@@ -1384,23 +1490,43 @@ function analyzeTemplateDependencies() {
   };
 
   templateData.content.forEach((sec, sIdx) => {
-    extractPlaceholdersFromText(sec.title).forEach(t => recordTokenRef(t, sIdx, 0, 'Section Title'));
+    extractPlaceholdersFromText(sec.title).forEach((t) =>
+      recordTokenRef(t, sIdx, 0, 'Section Title'),
+    );
     sec.steps.forEach((st, stIdx) => {
-      extractPlaceholdersFromText(st.title).forEach(t => recordTokenRef(t, sIdx, stIdx, 'Step Title'));
-      extractPlaceholdersFromText(st.body).forEach(t => recordTokenRef(t, sIdx, stIdx, 'Step Body'));
+      extractPlaceholdersFromText(st.title).forEach((t) =>
+        recordTokenRef(t, sIdx, stIdx, 'Step Title'),
+      );
+      extractPlaceholdersFromText(st.body).forEach((t) =>
+        recordTokenRef(t, sIdx, stIdx, 'Step Body'),
+      );
       if (st.type !== 'info') {
         (st.hints || []).forEach((h, hIdx) => {
-          extractPlaceholdersFromText(h.label).forEach(t => recordTokenRef(t, sIdx, stIdx, `Hint #${hIdx + 1} Label`));
-          extractPlaceholdersFromText(h.text).forEach(t => recordTokenRef(t, sIdx, stIdx, `Hint #${hIdx + 1} Text`));
+          extractPlaceholdersFromText(h.label).forEach((t) =>
+            recordTokenRef(t, sIdx, stIdx, `Hint #${hIdx + 1} Label`),
+          );
+          extractPlaceholdersFromText(h.text).forEach((t) =>
+            recordTokenRef(t, sIdx, stIdx, `Hint #${hIdx + 1} Text`),
+          );
         });
-        extractPlaceholdersFromText(st.solution).forEach(t => recordTokenRef(t, sIdx, stIdx, 'Solution'));
+        extractPlaceholdersFromText(st.solution).forEach((t) =>
+          recordTokenRef(t, sIdx, stIdx, 'Solution'),
+        );
         if (st.checkpoint) {
-          extractPlaceholdersFromText(st.checkpoint.prompt).forEach(t => recordTokenRef(t, sIdx, stIdx, 'Checkpoint Prompt'));
-          extractPlaceholdersFromText(st.checkpoint.placeholder).forEach(t => recordTokenRef(t, sIdx, stIdx, 'Checkpoint Placeholder'));
+          extractPlaceholdersFromText(st.checkpoint.prompt).forEach((t) =>
+            recordTokenRef(t, sIdx, stIdx, 'Checkpoint Prompt'),
+          );
+          extractPlaceholdersFromText(st.checkpoint.placeholder).forEach((t) =>
+            recordTokenRef(t, sIdx, stIdx, 'Checkpoint Placeholder'),
+          );
           if (st.checkpoint.mode !== 'pattern') {
-            extractPlaceholdersFromText(st.checkpoint.answer).forEach(t => recordTokenRef(t, sIdx, stIdx, 'Checkpoint Answer'));
-            (st.checkpoint.answers || []).forEach(alt => {
-              extractPlaceholdersFromText(alt).forEach(t => recordTokenRef(t, sIdx, stIdx, 'Checkpoint Alt Answer'));
+            extractPlaceholdersFromText(st.checkpoint.answer).forEach((t) =>
+              recordTokenRef(t, sIdx, stIdx, 'Checkpoint Answer'),
+            );
+            (st.checkpoint.answers || []).forEach((alt) => {
+              extractPlaceholdersFromText(alt).forEach((t) =>
+                recordTokenRef(t, sIdx, stIdx, 'Checkpoint Alt Answer'),
+              );
             });
           }
         }
@@ -1412,7 +1538,11 @@ function analyzeTemplateDependencies() {
 }
 
 /** Where a token is used or saved: S1·St2 in a lab, S1·Q2 / S1·Step 1 in an exam. */
-const depRefLabel = (r) => r.label || (r.stIdx === null || r.stIdx === undefined ? `S${r.sIdx + 1}` : `S${r.sIdx + 1}·St${r.stIdx + 1}`);
+const depRefLabel = (r) =>
+  r.label ||
+  (r.stIdx === null || r.stIdx === undefined
+    ? `S${r.sIdx + 1}`
+    : `S${r.sIdx + 1}·St${r.stIdx + 1}`);
 
 function renderStepRefBadges(refs) {
   if (!refs || refs.length === 0) {
@@ -1420,18 +1550,23 @@ function renderStepRefBadges(refs) {
   }
   // Deduplicate by sIdx-stIdx-fieldLabel
   const seen = new Set();
-  return refs.filter(r => {
-    const k = `${r.sIdx}-${r.stIdx}-${r.fieldLabel}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  }).map(r => `
+  return refs
+    .filter((r) => {
+      const k = `${r.sIdx}-${r.stIdx}-${r.fieldLabel}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map(
+      (r) => `
     <button data-on-click="jumpToStep(${r.sIdx}, ${r.stIdx})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60 hover:bg-brand-100 dark:hover:bg-brand-900/60 transition" title="Jump to ${escapeHtml(depRefLabel(r))} (${escapeHtml(r.fieldLabel)})">
       <i class="ph-bold ph-arrow-bend-up-right"></i>
       <span>${escapeHtml(depRefLabel(r))}</span>
       <span class="text-slate-400 font-sans font-normal">(${escapeHtml(r.fieldLabel)})</span>
     </button>
-  `).join(' ');
+  `,
+    )
+    .join(' ');
 }
 
 function renderDependencyGraph() {
@@ -1440,15 +1575,17 @@ function renderDependencyGraph() {
 
   const { varMap, capturesMap, builtInUsage, undeclaredUsages } = analyzeTemplateDependencies();
   const chainedResults = computeChainedVariableResults();
-  const varEvalMap = new Map(chainedResults.map(r => [r.name, r]));
+  const varEvalMap = new Map(chainedResults.map((r) => [r.name, r]));
 
   let unusedCount = 0;
-  varMap.forEach(v => {
+  varMap.forEach((v) => {
     if (v.usedInFormulas.length === 0 && v.usedInSteps.length === 0) unusedCount++;
   });
 
   let outOfOrderCount = 0;
-  capturesMap.forEach(c => { outOfOrderCount += c.outOfOrderRefs.length; });
+  capturesMap.forEach((c) => {
+    outOfOrderCount += c.outOfOrderRefs.length;
+  });
 
   const totalIssues = undeclaredUsages.length + outOfOrderCount;
 
@@ -1482,7 +1619,9 @@ function renderDependencyGraph() {
           <i class="ph-bold ph-warning-octagon text-sm"></i> Undeclared or Out-of-Order Placeholders Detected
         </h3>
         <div class="space-y-2">
-          ${undeclaredUsages.map(u => `
+          ${undeclaredUsages
+            .map(
+              (u) => `
             <div class="flex items-center justify-between bg-white dark:bg-surface-900 px-3 py-2 rounded-lg border border-rose-200/70 dark:border-rose-800/40">
               <div>
                 <code class="font-mono font-bold text-rose-600 dark:text-rose-400">{{ ${escapeHtml(u.token)} }}</code>
@@ -1492,8 +1631,13 @@ function renderDependencyGraph() {
                 Jump to ${depRefLabel(u)} (${escapeHtml(u.fieldLabel)})
               </button>
             </div>
-          `).join('')}
-          ${Array.from(capturesMap.values()).flatMap(c => c.outOfOrderRefs.map(r => `
+          `,
+            )
+            .join('')}
+          ${Array.from(capturesMap.values())
+            .flatMap((c) =>
+              c.outOfOrderRefs.map(
+                (r) => `
             <div class="flex items-center justify-between bg-white dark:bg-surface-900 px-3 py-2 rounded-lg border border-rose-200/70 dark:border-rose-800/40">
               <div>
                 <code class="font-mono font-bold text-rose-600 dark:text-rose-400">{{ ${escapeHtml(c.name)} }}</code>
@@ -1503,7 +1647,10 @@ function renderDependencyGraph() {
                 Jump to ${depRefLabel(r)}
               </button>
             </div>
-          `)).join('')}
+          `,
+              ),
+            )
+            .join('')}
         </div>
       </div>
     `;
@@ -1514,18 +1661,29 @@ function renderDependencyGraph() {
     <div class="space-y-2.5">
       <h3 class="font-bold uppercase text-[10px] tracking-wider text-slate-400">1. Declared Variables & Formula Lineage (${varMap.size})</h3>
       <div class="space-y-2.5">
-        ${Array.from(varMap.values()).map(v => {
-          const isUnused = v.usedInFormulas.length === 0 && v.usedInSteps.length === 0;
-          const evalInfo = varEvalMap.get(v.name);
-          const depsBadges = v.dependsOn.map(d => {
-            if (d.type === 'builtin') return `<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px] text-slate-700 dark:text-slate-300">${escapeHtml(d.name)} (built-in)</span>`;
-            if (d.type === 'variable') return `<span class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 font-mono text-[10px] text-purple-700 dark:text-purple-300 font-semibold">${escapeHtml(d.name)}</span>`;
-            return `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 font-mono text-[10px] text-rose-700 dark:text-rose-300 font-semibold">${escapeHtml(d.name)} (unknown)</span>`;
-          }).join(' <i class="ph ph-plus text-[9px] text-slate-400"></i> ');
+        ${
+          Array.from(varMap.values())
+            .map((v) => {
+              const isUnused = v.usedInFormulas.length === 0 && v.usedInSteps.length === 0;
+              const evalInfo = varEvalMap.get(v.name);
+              const depsBadges = v.dependsOn
+                .map((d) => {
+                  if (d.type === 'builtin')
+                    return `<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px] text-slate-700 dark:text-slate-300">${escapeHtml(d.name)} (built-in)</span>`;
+                  if (d.type === 'variable')
+                    return `<span class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 font-mono text-[10px] text-purple-700 dark:text-purple-300 font-semibold">${escapeHtml(d.name)}</span>`;
+                  return `<span class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 font-mono text-[10px] text-rose-700 dark:text-rose-300 font-semibold">${escapeHtml(d.name)} (unknown)</span>`;
+                })
+                .join(' <i class="ph ph-plus text-[9px] text-slate-400"></i> ');
 
-          const downstreamFormulas = v.usedInFormulas.map(f => `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 font-mono text-[10px] text-indigo-700 dark:text-indigo-300 font-semibold">${escapeHtml(f)}</span>`).join(' ');
+              const downstreamFormulas = v.usedInFormulas
+                .map(
+                  (f) =>
+                    `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 font-mono text-[10px] text-indigo-700 dark:text-indigo-300 font-semibold">${escapeHtml(f)}</span>`,
+                )
+                .join(' ');
 
-          return `
+              return `
             <div class="p-3.5 bg-slate-50 dark:bg-surface-850 border ${isUnused ? 'border-amber-300 dark:border-amber-800/70' : 'border-slate-200 dark:border-slate-700/80'} rounded-xl space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center space-x-2">
@@ -1551,7 +1709,10 @@ function renderDependencyGraph() {
               </div>
             </div>
           `;
-        }).join('') || '<div class="text-slate-400 italic p-3">No variables declared in front matter.</div>'}
+            })
+            .join('') ||
+          '<div class="text-slate-400 italic p-3">No variables declared in front matter.</div>'
+        }
       </div>
     </div>
 
@@ -1559,9 +1720,11 @@ function renderDependencyGraph() {
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
       <h3 class="font-bold uppercase text-[10px] tracking-wider text-slate-400">2. ${isExamMode() ? 'Saved Answers' : 'Captured Checkpoint Values'} (${capturesMap.size})</h3>
       <div class="space-y-2.5">
-        ${Array.from(capturesMap.values()).map(c => {
-          const isUnused = c.usedInSteps.length === 0;
-          return `
+        ${
+          Array.from(capturesMap.values())
+            .map((c) => {
+              const isUnused = c.usedInSteps.length === 0;
+              return `
             <div class="p-3.5 bg-emerald-50/40 dark:bg-emerald-950/15 border border-emerald-200/70 dark:border-emerald-800/40 rounded-xl space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center space-x-2">
@@ -1578,7 +1741,10 @@ function renderDependencyGraph() {
               </div>
             </div>
           `;
-        }).join('') || `<div class="text-slate-400 italic p-3">${isExamMode() ? 'No question saves its answer.' : 'No checkpoint captures configured.'}</div>`}
+            })
+            .join('') ||
+          `<div class="text-slate-400 italic p-3">${isExamMode() ? 'No question saves its answer.' : 'No checkpoint captures configured.'}</div>`
+        }
       </div>
     </div>
 
@@ -1586,7 +1752,9 @@ function renderDependencyGraph() {
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
       <h3 class="font-bold uppercase text-[10px] tracking-wider text-slate-400">3. Built-In Participant Tokens</h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        ${Object.entries(builtInUsage).map(([tok, refs]) => `
+        ${Object.entries(builtInUsage)
+          .map(
+            ([tok, refs]) => `
           <div class="p-3 bg-slate-50 dark:bg-surface-850 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="font-mono font-bold text-slate-800 dark:text-slate-200">{{ ${tok} }}</span>
@@ -1594,7 +1762,9 @@ function renderDependencyGraph() {
             </div>
             <div class="flex flex-wrap gap-1">${renderStepRefBadges(refs)}</div>
           </div>
-        `).join('')}
+        `,
+          )
+          .join('')}
       </div>
     </div>
   `;
@@ -1605,13 +1775,17 @@ function renderDependencyGraph() {
 function handleLibraryDragOver(e) {
   e.preventDefault();
   e.stopPropagation();
-  document.getElementById('dropZone')?.classList.add('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
+  document
+    .getElementById('dropZone')
+    ?.classList.add('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
 }
 
 function handleLibraryDragLeave(e) {
   e.preventDefault();
   e.stopPropagation();
-  document.getElementById('dropZone')?.classList.remove('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
+  document
+    .getElementById('dropZone')
+    ?.classList.remove('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
 }
 
 function handleLibraryDrop(e) {
@@ -1634,14 +1808,17 @@ function handleImageFileSelect(e) {
 
 function processImageFilesForLibrary(files) {
   const accepted = [];
-  files.forEach(file => {
+  files.forEach((file) => {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!IMAGE_MIMES[file.type] && !IMAGE_EXTENSIONS.includes(ext === 'jpeg' ? 'jpg' : ext)) {
       showToast(`Unsupported image format: ${file.name}. Use PNG, JPEG, GIF, or WebP.`, 'error');
       return;
     }
     if (file.size > IMAGE_MAX_BYTES) {
-      showToast(`File ${file.name} exceeds the ${Math.round(IMAGE_MAX_BYTES / 1024 / 1024)}MB limit.`, 'error');
+      showToast(
+        `File ${file.name} exceeds the ${Math.round(IMAGE_MAX_BYTES / 1024 / 1024)}MB limit.`,
+        'error',
+      );
       return;
     }
     accepted.push(file);
@@ -1653,13 +1830,15 @@ function processImageFilesForLibrary(files) {
     return;
   }
   let processed = 0;
-  accepted.forEach(file => {
+  accepted.forEach((file) => {
     const reader = new FileReader();
     reader.onload = (evt) => {
       // Named exactly as vLabs names an upload (spaces and odd characters become -).
       const cleanName = normaliseImageName(file.name);
       if (!templateData.images) templateData.images = [];
-      const existingIdx = templateData.images.findIndex(img => img.name.toLowerCase() === cleanName.toLowerCase());
+      const existingIdx = templateData.images.findIndex(
+        (img) => img.name.toLowerCase() === cleanName.toLowerCase(),
+      );
       if (existingIdx >= 0) {
         templateData.images[existingIdx] = { name: cleanName, url: evt.target.result };
       } else {
@@ -1698,7 +1877,12 @@ function extractReferencedImageNames() {
       scanText(st.body, `Section ${sIdx + 1} · Step ${stIdx + 1} body`, sIdx, stIdx);
       if (st.type !== 'info') {
         (st.hints || []).forEach((h, hIdx) => {
-          scanText(h.text, `Section ${sIdx + 1} · Step ${stIdx + 1} hint #${hIdx + 1}`, sIdx, stIdx);
+          scanText(
+            h.text,
+            `Section ${sIdx + 1} · Step ${stIdx + 1} hint #${hIdx + 1}`,
+            sIdx,
+            stIdx,
+          );
         });
         scanText(st.solution, `Section ${sIdx + 1} · Step ${stIdx + 1} solution`, sIdx, stIdx);
       }
@@ -1718,9 +1902,9 @@ function renderImagesGrid() {
   const referenced = extractReferencedImageNames();
 
   const missingSet = new Set();
-  referenced.forEach(r => {
+  referenced.forEach((r) => {
     if (r.isDynamic) return;
-    const found = imgs.some(img => (img.name || '').toLowerCase() === r.fileName.toLowerCase());
+    const found = imgs.some((img) => (img.name || '').toLowerCase() === r.fileName.toLowerCase());
     if (!found) missingSet.add(r.fileName);
   });
 
@@ -1734,7 +1918,8 @@ function renderImagesGrid() {
 
   imgs.forEach((img, idx) => {
     const card = document.createElement('div');
-    card.className = 'bg-slate-50 dark:bg-surface-850 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 flex flex-col space-y-2';
+    card.className =
+      'bg-slate-50 dark:bg-surface-850 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 flex flex-col space-y-2';
     card.innerHTML = `
       <div class="h-28 rounded-lg overflow-hidden bg-slate-200 dark:bg-surface-900 flex items-center justify-center">
         <img src="${img.url}" alt="${escapeHtml(img.name)}" class="h-full w-full object-contain">
@@ -1831,13 +2016,13 @@ function submitPreviewCheckpoint(sIdx, stIdx) {
       ok: true,
       msg: capName
         ? `✓ Verified! Captured {{ ${capName} }} = "${result.canonical}"`
-        : `✓ Checkpoint verified (${result.canonical})`
+        : `✓ Checkpoint verified (${result.canonical})`,
     };
   } else {
     previewState.clearedCheckpoints[key] = false;
     previewState.feedback[key] = {
       ok: false,
-      msg: `✗ ${result.error}`
+      msg: `✗ ${result.error}`,
     };
   }
 
@@ -1877,17 +2062,25 @@ function renderParticipantPreview() {
 
   // Render top bar showing active variables & captured values for this participant
   if (varsBar) {
-    const varPills = (templateData.variables || []).map(v => `
+    const varPills = (templateData.variables || [])
+      .map(
+        (v) => `
       <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-surface-850 border border-slate-200 dark:border-slate-700 font-mono">
         <span class="text-brand-600 dark:text-brand-400 font-semibold">${escapeHtml(v.name)}</span>=${escapeHtml(String(context[v.name] ?? ''))}
       </span>
-    `).join('');
+    `,
+      )
+      .join('');
 
-    const capPills = Object.entries(previewState.captures).map(([k, val]) => `
+    const capPills = Object.entries(previewState.captures)
+      .map(
+        ([k, val]) => `
       <span class="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 font-mono">
         <i class="ph-fill ph-flag text-emerald-500 mr-0.5"></i><span class="text-emerald-700 dark:text-emerald-300 font-semibold">${escapeHtml(k)}</span>=${escapeHtml(String(val))}
       </span>
-    `).join('');
+    `,
+      )
+      .join('');
 
     varsBar.innerHTML = `
       <span class="text-[10px] font-bold uppercase text-slate-400 mr-1">Resolved Context:</span>
@@ -1937,10 +2130,11 @@ function renderParticipantPreview() {
 
     sec.steps.forEach((st, stIdx) => {
       const stepKey = `${sIdx}-${stIdx}`;
-      const hasCheckpoint = st.type !== 'info' && st.checkpoint && (
-        (st.checkpoint.mode === 'pattern' && st.checkpoint.pattern) ||
-        (st.checkpoint.mode !== 'pattern' && st.checkpoint.answer)
-      );
+      const hasCheckpoint =
+        st.type !== 'info' &&
+        st.checkpoint &&
+        ((st.checkpoint.mode === 'pattern' && st.checkpoint.pattern) ||
+          (st.checkpoint.mode !== 'pattern' && st.checkpoint.answer));
       const isCpCleared = Boolean(previewState.clearedCheckpoints[stepKey]);
 
       if (hasCheckpoint && !isCpCleared) {
@@ -1958,16 +2152,18 @@ function renderParticipantPreview() {
       }
 
       const renderedBody = resolveMarkdownImages(st.body, context);
-      const badgeTheme = st.type === 'desk'
-        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300 dark:border-amber-800'
-        : st.type === 'computer'
-          ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300 dark:border-blue-800'
-          : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700';
+      const badgeTheme =
+        st.type === 'desk'
+          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+          : st.type === 'computer'
+            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300 dark:border-blue-800'
+            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700';
 
-      const badgeLabel = st.type === 'desk' ? 'Hands-On' : st.type === 'computer' ? 'Workstation' : 'Read';
+      const badgeLabel =
+        st.type === 'desk' ? 'Hands-On' : st.type === 'computer' ? 'Workstation' : 'Read';
 
       // Hints & Solution state
-      const hints = st.type !== 'info' ? (st.hints || []) : [];
+      const hints = st.type !== 'info' ? st.hints || [] : [];
       let openedHintsCount = 0;
       hints.forEach((_, hIdx) => {
         if (previewState.openedHints[`${sIdx}-${stIdx}-${hIdx}`]) openedHintsCount++;
@@ -1998,31 +2194,43 @@ function renderParticipantPreview() {
             ${parseMarkdownSafe(renderedBody)}
           </div>
 
-          ${hints.length > 0 ? `
+          ${
+            hints.length > 0
+              ? `
             <div class="space-y-1.5 pt-2 border-t border-slate-200/60 dark:border-slate-800">
               <div class="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400 flex items-center justify-between">
                 <span><i class="ph-bold ph-lightbulb"></i> Hints (${openedHintsCount}/${hints.length} opened)</span>
               </div>
-              ${hints.map((h, hIdx) => {
-                const isOpen = Boolean(previewState.openedHints[`${sIdx}-${stIdx}-${hIdx}`]);
-                return `
+              ${hints
+                .map((h, hIdx) => {
+                  const isOpen = Boolean(previewState.openedHints[`${sIdx}-${stIdx}-${hIdx}`]);
+                  return `
                   <div class="border border-amber-200/80 dark:border-amber-800/50 rounded-lg overflow-hidden bg-amber-50/40 dark:bg-amber-950/20">
                     <button data-on-click="togglePreviewHint(${sIdx}, ${stIdx}, ${hIdx})" class="w-full px-3 py-2 text-left text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-center justify-between hover:bg-amber-100/50 dark:hover:bg-amber-900/30 transition">
                       <span><i class="ph-bold ph-question mr-1.5 text-amber-500"></i>${escapeHtml(substitutePlaceholders(h.label || 'Hint', context))}</span>
                       <i class="ph ${isOpen ? 'ph-caret-up' : 'ph-caret-down'} text-xs"></i>
                     </button>
-                    ${isOpen ? `
+                    ${
+                      isOpen
+                        ? `
                       <div class="px-3 py-2.5 border-t border-amber-200/60 dark:border-amber-800/40 prose-preview text-xs text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-surface-900/80">
                         ${parseMarkdownSafe(resolveMarkdownImages(h.text || '', context))}
                       </div>
-                    ` : ''}
+                    `
+                        : ''
+                    }
                   </div>
                 `;
-              }).join('')}
+                })
+                .join('')}
             </div>
-          ` : ''}
+          `
+              : ''
+          }
 
-          ${(st.type !== 'info' && st.solution && st.solution.trim()) ? `
+          ${
+            st.type !== 'info' && st.solution && st.solution.trim()
+              ? `
             <div class="pt-2 border-t border-slate-200/60 dark:border-slate-800">
               <div class="flex items-center justify-between">
                 <button data-on-click="${allHintsOpened ? `revealPreviewSolution(${sIdx}, ${stIdx})` : `unlockAllHintsAndSolutionInPreview(${sIdx}, ${stIdx})`}"
@@ -2031,22 +2239,30 @@ function renderParticipantPreview() {
                   <span>${isSolutionRevealed ? 'Hide Walkthrough Solution' : allHintsOpened ? 'Reveal Walkthrough Solution' : `Open all ${hints.length} hint(s) to unlock Solution (Click to auto-open)`}</span>
                 </button>
               </div>
-              ${isSolutionRevealed ? `
+              ${
+                isSolutionRevealed
+                  ? `
                 <div class="mt-2 p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 prose-preview text-xs text-slate-800 dark:text-slate-200">
                   <div class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 mb-1.5 flex items-center gap-1">
                     <i class="ph-bold ph-check-circle"></i> Walkthrough Solution
                   </div>
                   ${parseMarkdownSafe(resolveMarkdownImages(st.solution, context))}
                 </div>
-              ` : ''}
+              `
+                  : ''
+              }
             </div>
-          ` : ''}
+          `
+              : ''
+          }
 
-          ${hasCheckpoint ? (() => {
-            const cp = st.checkpoint;
-            const val = previewState.inputValues[stepKey] ?? '';
-            const fb = previewState.feedback[stepKey];
-            return `
+          ${
+            hasCheckpoint
+              ? (() => {
+                  const cp = st.checkpoint;
+                  const val = previewState.inputValues[stepKey] ?? '';
+                  const fb = previewState.feedback[stepKey];
+                  return `
               <div class="pt-3 border-t border-slate-200/80 dark:border-slate-800">
                 <div class="p-3.5 rounded-xl ${isCpCleared ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60' : 'bg-brand-50/50 dark:bg-brand-950/20 border-brand-200/80 dark:border-brand-800/50'} border space-y-2.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2076,15 +2292,21 @@ function renderParticipantPreview() {
                     </button>
                   </div>
 
-                  ${fb ? `
+                  ${
+                    fb
+                      ? `
                     <div class="text-xs font-semibold ${fb.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
                       ${escapeHtml(fb.msg)}
                     </div>
-                  ` : ''}
+                  `
+                      : ''
+                  }
                 </div>
               </div>
             `;
-          })() : ''}
+                })()
+              : ''
+          }
         </div>
       `;
 
@@ -2108,13 +2330,18 @@ function renderParticipantPreview() {
 function collectVariableIssues(addError) {
   const vars = templateData.variables || [];
   if (vars.length > LIMITS.variables) {
-    addError("Variables", `Too many variables (${vars.length} / ${LIMITS.variables} max)`, { view: 'variables' });
+    addError('Variables', `Too many variables (${vars.length} / ${LIMITS.variables} max)`, {
+      view: 'variables',
+    });
   }
-  const list = vars.map(v => ({ name: (v.name || '').trim(), expression: (v.expression || '').trim() }));
+  const list = vars.map((v) => ({
+    name: (v.name || '').trim(),
+    expression: (v.expression || '').trim(),
+  }));
   for (const { index, name, message } of variableIssues(list)) {
     addError(`Variable #${index + 1}${name ? ` (${name})` : ''}`, message, { view: 'variables' });
   }
-  return new Set(list.map(v => v.name).filter(Boolean));
+  return new Set(list.map((v) => v.name).filter(Boolean));
 }
 
 function runFullValidation(showToasts = true) {
@@ -2123,18 +2350,23 @@ function runFullValidation(showToasts = true) {
   const addError = (loc, msg, nav = {}) => issues.push({ severity: 'error', loc, msg, ...nav });
   const addWarning = (loc, msg, nav = {}) => issues.push({ severity: 'warning', loc, msg, ...nav });
 
-  if (isExamMode()) return renderValidationIssues(issues, showToasts, collectExamIssues(addError, addWarning));
+  if (isExamMode())
+    return renderValidationIssues(issues, showToasts, collectExamIssues(addError, addWarning));
 
   // 1. Front Matter & Structural Limits (§13, §14)
   const title = (templateData.title || '').trim();
-  const desc = (templateData.description || '');
+  const desc = templateData.description || '';
   if (!title) {
-    addError("Front Matter", "Title is required", { view: 'builder' });
+    addError('Front Matter', 'Title is required', { view: 'builder' });
   } else if (title.length > 200) {
-    addError("Front Matter", `Title exceeds 200 characters (${title.length} / 200)`, { view: 'builder' });
+    addError('Front Matter', `Title exceeds 200 characters (${title.length} / 200)`, {
+      view: 'builder',
+    });
   }
   if (desc.length > 1000) {
-    addError("Front Matter", `Description exceeds 1000 characters (${desc.length} / 1000)`, { view: 'builder' });
+    addError('Front Matter', `Description exceeds 1000 characters (${desc.length} / 1000)`, {
+      view: 'builder',
+    });
   }
 
   const declaredVarNames = collectVariableIssues(addError);
@@ -2155,21 +2387,31 @@ function runFullValidation(showToasts = true) {
   // 3. Sections, Steps, Placeholders, Checkpoints & Captures
   const sections = templateData.content || [];
   if (sections.length === 0) {
-    addError("Structure", "At least one section is required", { view: 'builder' });
+    addError('Structure', 'At least one section is required', { view: 'builder' });
   } else if (sections.length > LIMITS.sections) {
-    addError("Structure", `Too many sections (${sections.length} / ${LIMITS.sections} max)`, { view: 'builder' });
+    addError('Structure', `Too many sections (${sections.length} / ${LIMITS.sections} max)`, {
+      view: 'builder',
+    });
   }
 
   const activeCapturedVarNames = new Set();
 
   const validateTextPlaceholders = (text, locLabel, sIdx, stIdx) => {
     const tokens = extractPlaceholdersFromText(text);
-    tokens.forEach(tok => {
-      if (BUILTIN_PLACEHOLDERS.has(tok) || declaredVarNames.has(tok) || activeCapturedVarNames.has(tok)) {
+    tokens.forEach((tok) => {
+      if (
+        BUILTIN_PLACEHOLDERS.has(tok) ||
+        declaredVarNames.has(tok) ||
+        activeCapturedVarNames.has(tok)
+      ) {
         return;
       }
       if (allCaptureLocations.has(tok)) {
-        addError(locLabel, `{{ ${tok} }} is used in ${locLabel} before the checkpoint that captures it`, { sIdx, stIdx });
+        addError(
+          locLabel,
+          `{{ ${tok} }} is used in ${locLabel} before the checkpoint that captures it`,
+          { sIdx, stIdx },
+        );
       } else {
         addError(locLabel, `Unknown placeholder {{ ${tok} }} in ${locLabel}`, { sIdx, stIdx });
       }
@@ -2185,15 +2427,27 @@ function runFullValidation(showToasts = true) {
       addError(secLoc, `Section ${sIdx + 1} title exceeds 200 characters`, { sIdx, stIdx: 0 });
     }
     validateTextPlaceholders(sec.title, `${secLoc} title`, sIdx, 0);
-    if (sec.minutes !== null && sec.minutes !== undefined && sec.minutes !== '' && !validSectionMinutes(sec.minutes)) {
-      addError(secLoc, `Section ${sIdx + 1} time allocated must be a whole number of minutes from 1 to 600 (or empty)`, { sIdx, stIdx: 0 });
+    if (
+      sec.minutes !== null &&
+      sec.minutes !== undefined &&
+      sec.minutes !== '' &&
+      !validSectionMinutes(sec.minutes)
+    ) {
+      addError(
+        secLoc,
+        `Section ${sIdx + 1} time allocated must be a whole number of minutes from 1 to 600 (or empty)`,
+        { sIdx, stIdx: 0 },
+      );
     }
 
     const steps = sec.steps || [];
     if (steps.length === 0) {
       addError(secLoc, `Section ${sIdx + 1} has no steps`, { sIdx, stIdx: 0 });
     } else if (steps.length > 100) {
-      addError(secLoc, `Section ${sIdx + 1} has too many steps (${steps.length} / 100 max)`, { sIdx, stIdx: 0 });
+      addError(secLoc, `Section ${sIdx + 1} has too many steps (${steps.length} / 100 max)`, {
+        sIdx,
+        stIdx: 0,
+      });
     }
 
     steps.forEach((st, stIdx) => {
@@ -2214,7 +2468,10 @@ function runFullValidation(showToasts = true) {
       if (st.type !== 'info') {
         const hints = st.hints || [];
         if (hints.length > 20) {
-          addError(stLoc, `${stLoc} has too many hints (${hints.length} / 20 max)`, { sIdx, stIdx });
+          addError(stLoc, `${stLoc} has too many hints (${hints.length} / 20 max)`, {
+            sIdx,
+            stIdx,
+          });
         }
         hints.forEach((h, hIdx) => {
           const hLoc = `${stLoc} hint #${hIdx + 1}`;
@@ -2234,7 +2491,11 @@ function runFullValidation(showToasts = true) {
           }
           validateTextPlaceholders(st.solution, `${stLoc} solution`, sIdx, stIdx);
           if (hints.length === 0) {
-            addWarning(stLoc, `${stLoc} has a walkthrough solution but 0 hints (solution will be immediately available to participants)`, { sIdx, stIdx });
+            addWarning(
+              stLoc,
+              `${stLoc} has a walkthrough solution but 0 hints (solution will be immediately available to participants)`,
+              { sIdx, stIdx },
+            );
           }
         }
 
@@ -2256,12 +2517,20 @@ function runFullValidation(showToasts = true) {
               addError(`${cpLoc} pattern`, patRes.error, { sIdx, stIdx });
             }
             if (!cp.placeholder || !cp.placeholder.trim()) {
-              addWarning(cpLoc, `Pattern checkpoint should include a placeholder showing the expected format`, { sIdx, stIdx });
+              addWarning(
+                cpLoc,
+                `Pattern checkpoint should include a placeholder showing the expected format`,
+                { sIdx, stIdx },
+              );
             }
           } else {
             const ans = (cp.answer || '').trim();
             if (!ans) {
-              addWarning(cpLoc, `Exact checkpoint has an empty answer (will be ignored/dropped on save)`, { sIdx, stIdx });
+              addWarning(
+                cpLoc,
+                `Exact checkpoint has an empty answer (will be ignored/dropped on save)`,
+                { sIdx, stIdx },
+              );
             } else if (ans.length > 200) {
               addError(cpLoc, `Checkpoint answer exceeds 200 characters`, { sIdx, stIdx });
             }
@@ -2269,11 +2538,18 @@ function runFullValidation(showToasts = true) {
 
             const alts = cp.answers || [];
             if (alts.length > LIMITS.altAnswers) {
-              addError(cpLoc, `Too many accepted answers (${alts.length + 1} / ${LIMITS.acceptedAnswers} max, the answer included)`, { sIdx, stIdx });
+              addError(
+                cpLoc,
+                `Too many accepted answers (${alts.length + 1} / ${LIMITS.acceptedAnswers} max, the answer included)`,
+                { sIdx, stIdx },
+              );
             }
             alts.forEach((alt, aIdx) => {
               if ((alt || '').length > 200) {
-                addError(cpLoc, `Alternative answer #${aIdx + 1} exceeds 200 characters`, { sIdx, stIdx });
+                addError(cpLoc, `Alternative answer #${aIdx + 1} exceeds 200 characters`, {
+                  sIdx,
+                  stIdx,
+                });
               }
               validateTextPlaceholders(alt, `${cpLoc} alternative #${aIdx + 1}`, sIdx, stIdx);
             });
@@ -2291,7 +2567,10 @@ function runFullValidation(showToasts = true) {
             } else if (declaredVarNames.has(capName)) {
               addError(cpLoc, `"${capName}" is already a declared variable`, { sIdx, stIdx });
             } else if (activeCapturedVarNames.has(capName)) {
-              addError(cpLoc, `"${capName}" is already captured by an earlier checkpoint`, { sIdx, stIdx });
+              addError(cpLoc, `"${capName}" is already captured by an earlier checkpoint`, {
+                sIdx,
+                stIdx,
+              });
             }
             activeCapturedVarNames.add(capName);
           }
@@ -2303,18 +2582,24 @@ function runFullValidation(showToasts = true) {
   // 4. Image Library References Check (§12, §14)
   const referencedImages = extractReferencedImageNames();
   const libImages = templateData.images || [];
-  referencedImages.forEach(ref => {
+  referencedImages.forEach((ref) => {
     if (ref.isDynamic) return;
-    const exists = libImages.some(img => (img.name || '').toLowerCase() === ref.fileName.toLowerCase());
+    const exists = libImages.some(
+      (img) => (img.name || '').toLowerCase() === ref.fileName.toLowerCase(),
+    );
     if (!exists) {
-      addError(ref.locLabel, `Image "${ref.fileName}" referenced in ${ref.locLabel} is not in the image library — upload it first`, { sIdx: ref.sIdx, stIdx: ref.stIdx });
+      addError(
+        ref.locLabel,
+        `Image "${ref.fileName}" referenced in ${ref.locLabel} is not in the image library — upload it first`,
+        { sIdx: ref.sIdx, stIdx: ref.stIdx },
+      );
     }
   });
 
   return renderValidationIssues(
     issues,
     showToasts,
-    `Checked metadata limits, ${declaredVarNames.size} formula(s) for seats 1–100, ${allCaptureLocations.size} capture(s), placeholders, masks, and image assets.`
+    `Checked metadata limits, ${declaredVarNames.size} formula(s) for seats 1–100, ${allCaptureLocations.size} capture(s), placeholders, masks, and image assets.`,
   );
 }
 
@@ -2322,20 +2607,23 @@ function runFullValidation(showToasts = true) {
 function renderValidationIssues(issues, showToasts, okDetail) {
   // The Studio's own checks point at the field to fix. Once they pass, vLabs'
   // validator has the last word, so "Ready to save" means vLabs will take it.
-  if (!issues.some(i => i.severity === 'error')) {
-    vlabsSaveErrors().forEach(msg => issues.push({ severity: 'error', loc: 'vLabs save check', msg, view: 'builder' }));
+  if (!issues.some((i) => i.severity === 'error')) {
+    vlabsSaveErrors().forEach((msg) =>
+      issues.push({ severity: 'error', loc: 'vLabs save check', msg, view: 'builder' }),
+    );
   }
-  const errorCount = issues.filter(i => i.severity === 'error').length;
-  const warnCount = issues.filter(i => i.severity === 'warning').length;
+  const errorCount = issues.filter((i) => i.severity === 'error').length;
+  const warnCount = issues.filter((i) => i.severity === 'warning').length;
 
   const badge = document.getElementById('validationErrorBadge');
   if (badge) {
     badge.textContent = errorCount;
-    badge.className = errorCount > 0
-      ? 'sidebar-label ml-auto text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
-      : warnCount > 0
-        ? 'sidebar-label ml-auto text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
-        : 'sidebar-label ml-auto text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400';
+    badge.className =
+      errorCount > 0
+        ? 'sidebar-label ml-auto text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
+        : warnCount > 0
+          ? 'sidebar-label ml-auto text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
+          : 'sidebar-label ml-auto text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400';
   }
 
   const resultsList = document.getElementById('validationResultsList');
@@ -2362,13 +2650,17 @@ function renderValidationIssues(issues, showToasts, okDetail) {
           <span class="text-[11px] opacity-80">Click any issue below to jump directly to its location</span>
         </div>
       `;
-      resultsList.innerHTML = summaryBanner + issues.map(issue => {
-        const isErr = issue.severity === 'error';
-        const jumpAction = issue.sIdx !== undefined
-          ? `jumpToStep(${issue.sIdx}, ${issue.stIdx ?? 0})`
-          : `switchView('${issue.view || 'builder'}')`;
+      resultsList.innerHTML =
+        summaryBanner +
+        issues
+          .map((issue) => {
+            const isErr = issue.severity === 'error';
+            const jumpAction =
+              issue.sIdx !== undefined
+                ? `jumpToStep(${issue.sIdx}, ${issue.stIdx ?? 0})`
+                : `switchView('${issue.view || 'builder'}')`;
 
-        return `
+            return `
           <div class="p-3 ${isErr ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/40 text-rose-800 dark:text-rose-200' : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200'} border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="space-y-0.5">
               <div class="flex items-center space-x-2">
@@ -2382,7 +2674,8 @@ function renderValidationIssues(issues, showToasts, okDetail) {
             </button>
           </div>
         `;
-      }).join('');
+          })
+          .join('');
     }
   }
 
@@ -2451,7 +2744,8 @@ function parseMarkdown(mdText) {
   }
   // Exam Markdown (vLabs exam format): front matter `kind: exam`, or
   // `## [single]`-style question headings.
-  if (looksLikeExamMarkdown(normalizedMd)) return studioExamFromCanonical(examParseMarkdown(normalizedMd));
+  if (looksLikeExamMarkdown(normalizedMd))
+    return studioExamFromCanonical(examParseMarkdown(normalizedMd));
   return studioLabFromCanonical(parseMarkdownTemplate(normalizedMd));
 }
 
@@ -2471,52 +2765,61 @@ function studioLabFromCanonical(raw) {
     title: tpl.title,
     description: tpl.description,
     variables: tpl.variables,
-    content: tpl.content.map(sec => ({
+    content: tpl.content.map((sec) => ({
       ...sec,
       collapsed: false,
-      steps: (sec.steps.length ? sec.steps : [blankStep()]).map(st => ({ ...st, collapsed: false, previewOpen: false }))
+      steps: (sec.steps.length ? sec.steps : [blankStep()]).map((st) => ({
+        ...st,
+        collapsed: false,
+        previewOpen: false,
+      })),
     })),
-    images: templateData.images || []
+    images: templateData.images || [],
   };
 }
 
 /** File-name stem for this template's exports. */
 function templateFileSlug() {
-  return (templateData.title || "template").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, '') || 'template';
+  return (
+    (templateData.title || 'template')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'template'
+  );
 }
 
 async function exportAsZipPackage() {
   document.getElementById('exportMenu')?.classList.add('hidden');
   const content = await buildZipPackage();
-  const a = document.createElement("a");
+  const a = document.createElement('a');
   a.href = URL.createObjectURL(content);
   a.download = `${templateFileSlug()}.zip`;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast("Archive package downloaded (.zip)", "success");
+  showToast('Archive package downloaded (.zip)', 'success');
 }
 
 /** The template and its images as a vLabs package (.zip Blob). */
 async function buildZipPackage() {
   const zip = new JSZip();
   const mdContent = generateMarkdown();
-  zip.file("template.md", mdContent);
-  zip.file("template.json", generateCanonicalJson());
+  zip.file('template.md', mdContent);
+  zip.file('template.json', generateCanonicalJson());
 
-  const imagesFolder = zip.folder("images");
+  const imagesFolder = zip.folder('images');
   let imgs = templateData.images || [];
   if (studioHost.embedded) {
     // vLabs' library is shared by every template: package only this one's
     // images (all of them when a name is per-seat, e.g. bench-{{ SEAT_ID }}.png).
     const refs = extractReferencedImageNames();
-    if (!refs.some(r => r.isDynamic)) {
-      const wanted = new Set(refs.map(r => r.fileName.toLowerCase()));
-      imgs = imgs.filter(img => wanted.has(String(img.name).toLowerCase()));
+    if (!refs.some((r) => r.isDynamic)) {
+      const wanted = new Set(refs.map((r) => r.fileName.toLowerCase()));
+      imgs = imgs.filter((img) => wanted.has(String(img.name).toLowerCase()));
     }
   }
 
   for (const img of imgs) {
-    if (img.url && !img.url.startsWith("data:")) {
+    if (img.url && !img.url.startsWith('data:')) {
       try {
         const res = await fetch(img.url);
         if (res.ok) imagesFolder.file(img.name, await res.blob());
@@ -2535,39 +2838,47 @@ async function buildZipPackage() {
     }
   }
 
-  return zip.generateAsync({ type: "blob" });
+  return zip.generateAsync({ type: 'blob' });
 }
 
 function exportAsMarkdown() {
   document.getElementById('exportMenu')?.classList.add('hidden');
   const md = generateMarkdown();
-  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-  const slug = (templateData.title || "template").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, '') || 'template';
-  const a = document.createElement("a");
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const slug =
+    (templateData.title || 'template')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'template';
+  const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${slug}.md`;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast("Markdown downloaded (.md)", "success");
+  showToast('Markdown downloaded (.md)', 'success');
 }
 
 function exportAsJson() {
   document.getElementById('exportMenu')?.classList.add('hidden');
   const jsonStr = generateCanonicalJson();
-  const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
-  const slug = (templateData.title || "template").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, '') || 'template';
-  const a = document.createElement("a");
+  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+  const slug =
+    (templateData.title || 'template')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'template';
+  const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${slug}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast("Canonical JSON downloaded (.json)", "success");
+  showToast('Canonical JSON downloaded (.json)', 'success');
 }
 
 function copyMarkdownToClipboard() {
   document.getElementById('exportMenu')?.classList.add('hidden');
   const md = generateMarkdown();
-  copySnippet(md, "Markdown copied to clipboard");
+  copySnippet(md, 'Markdown copied to clipboard');
 }
 
 const GUIDE_PRESETS_MARKDOWN = {
@@ -2921,7 +3232,7 @@ Open the PR's **Commits** tab. The hash listed must be the one you recorded. Ent
 # Section 4 · Done
 
 ## [info] Summary
-{{ FULL_NAME }} ({{ USERNAME }}) opened {{ PR_URL }} from branch \`{{ BRANCH }}\` with commit \`{{ COMMIT }}\`. A reviewer will pick it up; you are done.`
+{{ FULL_NAME }} ({{ USERNAME }}) opened {{ PR_URL }} from branch \`{{ BRANCH }}\` with commit \`{{ COMMIT }}\`. A reviewer will pick it up; you are done.`,
 };
 
 function loadTemplatePreset(type) {
@@ -2937,7 +3248,7 @@ function loadTemplatePreset(type) {
   resetPreviewSimulation(false);
   pushHistorySnapshot(true);
   refreshAllActiveViews();
-  showToast(`Loaded Guide Example (${type})`, "success");
+  showToast(`Loaded Guide Example (${type})`, 'success');
   scheduleAutoSave();
 }
 
@@ -2967,36 +3278,61 @@ function openTokenCheatsheet(callback = null, maxSIdx = null, maxStepIdx = null)
   const captureList = document.getElementById('captureTokensList');
 
   const builtIns = ['SEAT_ID', 'FIRST_NAME', 'LAST_NAME', 'FULL_NAME'];
-  builtInList.innerHTML = builtIns.map(t => `
+  builtInList.innerHTML = builtIns
+    .map(
+      (t) => `
     <button data-on-click="handleTokenSelect('${t}')" class="p-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-brand-50 dark:hover:bg-brand-950/40 border border-slate-200 dark:border-slate-700 font-mono text-left text-brand-600 dark:text-brand-400 font-semibold truncate">
       {{ ${t} }}
     </button>
-  `).join('');
+  `,
+    )
+    .join('');
 
-  const declared = (templateData.variables || []).map(v => v.name).filter(Boolean);
-  declaredList.innerHTML = declared.length ? declared.map(t => `
+  const declared = (templateData.variables || []).map((v) => v.name).filter(Boolean);
+  declaredList.innerHTML = declared.length
+    ? declared
+        .map(
+          (t) => `
     <button data-on-click="handleTokenSelect('${escapeHtml(t)}')" class="p-2 rounded-lg bg-slate-50 dark:bg-surface-850 hover:bg-brand-50 dark:hover:bg-brand-950/40 border border-slate-200 dark:border-slate-700 font-mono text-left text-brand-600 dark:text-brand-400 font-semibold truncate">
       {{ ${escapeHtml(t)} }}
     </button>
-  `).join('') : '<span class="text-slate-400 italic col-span-2">No variables declared</span>';
+  `,
+        )
+        .join('')
+    : '<span class="text-slate-400 italic col-span-2">No variables declared</span>';
 
   const captures = [];
   if (isExamMode()) {
     // Answers saved by short questions, usable from the following section on.
-    examCaptures(templateData).forEach(c => {
-      captures.push({ name: c.name, sIdx: c.si, where: c.where, isReachable: maxSIdx === null || c.si < maxSIdx });
+    examCaptures(templateData).forEach((c) => {
+      captures.push({
+        name: c.name,
+        sIdx: c.si,
+        where: c.where,
+        isReachable: maxSIdx === null || c.si < maxSIdx,
+      });
     });
-  } else templateData.content.forEach((s, sIdx) => (s.steps || []).forEach((st, stIdx) => {
-    if (st.type !== 'info' && st.checkpoint && st.checkpoint.capture) {
-      const isReachable = maxSIdx === null || (sIdx < maxSIdx) || (sIdx === maxSIdx && stIdx < maxStepIdx);
-      captures.push({ name: st.checkpoint.capture, sIdx, stIdx, isReachable });
-    }
-  }));
-  captureList.innerHTML = captures.length ? captures.map(c => `
+  } else
+    templateData.content.forEach((s, sIdx) =>
+      (s.steps || []).forEach((st, stIdx) => {
+        if (st.type !== 'info' && st.checkpoint && st.checkpoint.capture) {
+          const isReachable =
+            maxSIdx === null || sIdx < maxSIdx || (sIdx === maxSIdx && stIdx < maxStepIdx);
+          captures.push({ name: st.checkpoint.capture, sIdx, stIdx, isReachable });
+        }
+      }),
+    );
+  captureList.innerHTML = captures.length
+    ? captures
+        .map(
+          (c) => `
     <button data-on-click="handleTokenSelect('${escapeHtml(c.name)}')" class="p-2 rounded-lg ${c.isReachable ? 'bg-emerald-50/50 dark:bg-emerald-950/20 hover:bg-emerald-100/50 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-surface-850 border-slate-200 dark:border-slate-800 text-slate-400'} border font-mono text-left font-semibold truncate" title="${isExamMode() ? `Saved by ${c.where}${c.isReachable ? '' : ' (only available in later sections)'}` : c.isReachable ? `Captured at S${c.sIdx + 1}·St${c.stIdx + 1}` : `Captured at S${c.sIdx + 1}·St${c.stIdx + 1} (Not yet available at this step)`}">
       {{ ${escapeHtml(c.name)} }} ${!c.isReachable ? '⚠️' : ''}
     </button>
-  `).join('') : `<span class="text-slate-400 italic col-span-2">${isExamMode() ? 'No short answers are saved as variables' : 'No captures defined'}</span>`;
+  `,
+        )
+        .join('')
+    : `<span class="text-slate-400 italic col-span-2">${isExamMode() ? 'No short answers are saved as variables' : 'No captures defined'}</span>`;
 
   modal.classList.remove('hidden');
 }
@@ -3016,19 +3352,23 @@ function handleTokenSelect(token) {
 }
 
 function pickTokenForTextarea(textareaId, sIdx, stepIdx) {
-  openTokenCheatsheet((token) => {
-    const ta = document.getElementById(textareaId);
-    if (!ta) return;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const val = ta.value;
-    const tokenStr = `{{ ${token} }}`;
-    ta.value = val.substring(0, start) + tokenStr + val.substring(end);
-    ta.focus();
-    ta.setSelectionRange(start + tokenStr.length, start + tokenStr.length);
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-    autoGrowTextarea(ta);
-  }, sIdx, stepIdx);
+  openTokenCheatsheet(
+    (token) => {
+      const ta = document.getElementById(textareaId);
+      if (!ta) return;
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const val = ta.value;
+      const tokenStr = `{{ ${token} }}`;
+      ta.value = val.substring(0, start) + tokenStr + val.substring(end);
+      ta.focus();
+      ta.setSelectionRange(start + tokenStr.length, start + tokenStr.length);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      autoGrowTextarea(ta);
+    },
+    sIdx,
+    stepIdx,
+  );
 }
 
 function openPhotoInsertPicker(sIdx, stepIdx, textareaId) {
@@ -3044,14 +3384,18 @@ function openPhotoInsertPicker(sIdx, stepIdx, textareaId) {
     return;
   }
 
-  grid.innerHTML = imgs.map((img) => `
+  grid.innerHTML = imgs
+    .map(
+      (img) => `
     <div data-on-click="selectImageForInsertion('${escapeHtml(img.name)}')" class="p-2 border border-slate-200 dark:border-slate-700 hover:border-brand-500 rounded-xl cursor-pointer bg-slate-50 dark:bg-surface-850 flex flex-col items-center space-y-1.5 transition">
       <div class="h-20 w-full rounded-lg overflow-hidden bg-slate-200 dark:bg-surface-900 flex items-center justify-center">
         <img src="${img.url}" alt="${escapeHtml(img.name)}" class="h-full w-full object-contain">
       </div>
       <span class="text-[11px] font-mono truncate w-full text-center text-slate-700 dark:text-slate-300">${escapeHtml(img.name)}</span>
     </div>
-  `).join('');
+  `,
+    )
+    .join('');
 
   modal.classList.remove('hidden');
 }
@@ -3102,13 +3446,17 @@ function toggleRawPasteAccordion() {
 function handleImportDragOver(e) {
   e.preventDefault();
   e.stopPropagation();
-  document.getElementById('importDropZone')?.classList.add('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
+  document
+    .getElementById('importDropZone')
+    ?.classList.add('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
 }
 
 function handleImportDragLeave(e) {
   e.preventDefault();
   e.stopPropagation();
-  document.getElementById('importDropZone')?.classList.remove('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
+  document
+    .getElementById('importDropZone')
+    ?.classList.remove('border-brand-500', 'bg-brand-50/40', 'dark:bg-brand-950/20');
 }
 
 function handleImportDrop(e) {
@@ -3161,11 +3509,14 @@ async function processImportedFile(file) {
         }
         return {
           name: normaliseImageName(img.name),
-          url: `data:${guessImageMimeType(img.name)};base64,${btoa(bin)}`
+          url: `data:${guessImageMimeType(img.name)};base64,${btoa(bin)}`,
         };
       });
       if (pkg.leftOut.length) {
-        showToast(`Left out ${pkg.leftOut.join(', ')}: a package holds template.json and images/ only.`, 'error');
+        showToast(
+          `Left out ${pkg.leftOut.join(', ')}: a package holds template.json and images/ only.`,
+          'error',
+        );
       }
 
       loadedImportRawContent = mdText;
@@ -3177,7 +3528,7 @@ async function processImportedFile(file) {
       const inspected = parseMarkdown(loadedImportRawContent);
       const secCount = inspected.content ? inspected.content.length : 0;
       let stepCount = 0;
-      (inspected.content || []).forEach(s => stepCount += (s.items || s.steps || []).length);
+      (inspected.content || []).forEach((s) => (stepCount += (s.items || s.steps || []).length));
 
       if (detailsEl) {
         detailsEl.textContent = `${sizeKb} KB · "${inspected.title || 'Untitled'}" (${secCount} sections, ${stepCount} steps, ${extractedImages.length} image asset(s))`;
@@ -3188,7 +3539,10 @@ async function processImportedFile(file) {
       card?.classList.remove('hidden');
       document.getElementById('executeImportBtn')?.removeAttribute('disabled');
     } catch (err) {
-      showToast(err.name === 'ZipError' ? err.message : `Failed to read .zip archive: ${err.message}`, 'error');
+      showToast(
+        err.name === 'ZipError' ? err.message : `Failed to read .zip archive: ${err.message}`,
+        'error',
+      );
     }
     return;
   }
@@ -3202,15 +3556,20 @@ async function processImportedFile(file) {
 
     if (ta) ta.value = loadedImportRawContent;
     if (nameEl) nameEl.textContent = file.name;
-    if (iconEl) iconEl.className = file.name.toLowerCase().endsWith('.json') ? 'ph-bold ph-brackets-curly text-base' : 'ph-bold ph-file-text text-base';
+    if (iconEl)
+      iconEl.className = file.name.toLowerCase().endsWith('.json')
+        ? 'ph-bold ph-brackets-curly text-base'
+        : 'ph-bold ph-file-text text-base';
 
     try {
       const inspected = parseMarkdown(loadedImportRawContent);
       const secCount = inspected.content ? inspected.content.length : 0;
       let stepCount = 0;
-      (inspected.content || []).forEach(s => stepCount += (s.items || s.steps || []).length);
-      if (detailsEl) detailsEl.textContent = `${sizeKb} KB · "${inspected.title || 'Untitled'}" (${secCount} sections, ${stepCount} steps)`;
-      if (statusEl) statusEl.textContent = `Ready: ${secCount} sections, ${stepCount} steps detected`;
+      (inspected.content || []).forEach((s) => (stepCount += (s.items || s.steps || []).length));
+      if (detailsEl)
+        detailsEl.textContent = `${sizeKb} KB · "${inspected.title || 'Untitled'}" (${secCount} sections, ${stepCount} steps)`;
+      if (statusEl)
+        statusEl.textContent = `Ready: ${secCount} sections, ${stepCount} steps detected`;
     } catch (_) {
       if (detailsEl) detailsEl.textContent = `${sizeKb} KB · Ready to import`;
       if (statusEl) statusEl.textContent = `File ready for import.`;
@@ -3249,7 +3608,8 @@ function onImportTextareaInput() {
 }
 
 function executeImport() {
-  const text = loadedImportRawContent || document.getElementById('importMarkdownTextarea')?.value || '';
+  const text =
+    loadedImportRawContent || document.getElementById('importMarkdownTextarea')?.value || '';
   if (!text.trim()) {
     showToast('Please drop a file (.md, .zip, .json) or paste content.', 'error');
     return;
@@ -3273,9 +3633,10 @@ function executeImport() {
     pushHistorySnapshot(true);
     closeImportModal();
     refreshAllActiveViews();
-    const imgMsg = Array.isArray(loadedImportImages) && loadedImportImages.length > 0
-      ? ` (+${loadedImportImages.length} image asset(s))`
-      : '';
+    const imgMsg =
+      Array.isArray(loadedImportImages) && loadedImportImages.length > 0
+        ? ` (+${loadedImportImages.length} image asset(s))`
+        : '';
     showToast(`Template imported successfully${imgMsg}`, 'success');
     scheduleAutoSave();
   } catch (err) {
@@ -3298,11 +3659,17 @@ function showToast(message, type = 'info') {
   if (!toastBox) {
     toastBox = document.createElement('div');
     toastBox.id = 'toastContainer';
-    toastBox.className = 'fixed bottom-5 right-5 z-[100] flex flex-col space-y-2 pointer-events-none';
+    toastBox.className =
+      'fixed bottom-5 right-5 z-[100] flex flex-col space-y-2 pointer-events-none';
     document.body.appendChild(toastBox);
   }
   const toast = document.createElement('div');
-  const bg = type === 'error' ? 'bg-rose-600 text-white' : type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-100 dark:bg-slate-700';
+  const bg =
+    type === 'error'
+      ? 'bg-rose-600 text-white'
+      : type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : 'bg-slate-800 text-slate-100 dark:bg-slate-700';
   toast.className = `${bg} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center space-x-2 transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto`;
   toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
   toastBox.appendChild(toast);
@@ -3328,9 +3695,12 @@ function escapeHtml(str) {
 function copySnippet(text, toastMsg = 'Copied to clipboard') {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => {
-        showToast(toastMsg, 'success');
-      }).catch(() => fallbackCopy(text, toastMsg));
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          showToast(toastMsg, 'success');
+        })
+        .catch(() => fallbackCopy(text, toastMsg));
     } else {
       fallbackCopy(text, toastMsg);
     }
@@ -3372,9 +3742,12 @@ function scheduleAutoSave(immediate = false) {
 
 // Global click listener to close dropdown menus
 window.addEventListener('click', (e) => {
-  if (!e.target.closest('#presetDropdownContainer')) document.getElementById('presetMenu')?.classList.add('hidden');
-  if (!e.target.closest('#exportDropdownContainer')) document.getElementById('exportMenu')?.classList.add('hidden');
-  if (!e.target.closest('#newDropdownContainer')) document.getElementById('newMenu')?.classList.add('hidden');
+  if (!e.target.closest('#presetDropdownContainer'))
+    document.getElementById('presetMenu')?.classList.add('hidden');
+  if (!e.target.closest('#exportDropdownContainer'))
+    document.getElementById('exportMenu')?.classList.add('hidden');
+  if (!e.target.closest('#newDropdownContainer'))
+    document.getElementById('newMenu')?.classList.add('hidden');
   if (!e.target.closest('#docsDropdownContainer')) studioDocs.closeMenu();
 });
 

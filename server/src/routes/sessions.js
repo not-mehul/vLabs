@@ -66,6 +66,7 @@ import { log } from '../lib/logger.js';
 import { idOverlap } from '../lib/contentRemap.js';
 import { updateParticipant } from '../lib/participantUpdate.js';
 import { clockStatus } from '../lib/clock.js';
+import { cleanName, nameKey, nameProblem } from '../lib/names.js';
 import { joinFailures, resetJoinLimits } from '../middleware/joinLimits.js';
 
 const router = Router();
@@ -108,6 +109,9 @@ const q = {
   ),
   participants: db.prepare('SELECT * FROM participants WHERE session_id = ? ORDER BY seat_number'),
   participant: db.prepare('SELECT * FROM participants WHERE id = ? AND session_id = ?'),
+  byNameKey: db.prepare(
+    'SELECT id, seat_number, first_name, last_name FROM participants WHERE session_id = ? AND name_key = ?',
+  ),
   terminate: db.prepare('UPDATE sessions SET is_active = 0, ended_at = ? WHERE id = ?'),
   extend: db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?'),
   remove: db.prepare('DELETE FROM sessions WHERE id = ?'),
@@ -313,6 +317,8 @@ function participantView(p, sections, breaks = []) {
     joined_at: p.joined_at,
     last_seen_at: p.last_seen_at,
     seconds_since_seen: secondsSinceSeen,
+    // Names corrected by an instructor: [{ from, to, by, at }].
+    name_changes: jsonArray(p.name_log),
   };
 }
 
@@ -524,6 +530,64 @@ router.get('/:id/participants/:pid', (req, res) => {
     ...detail,
     lab_seat: labSeatOf(labSeatMap(row), p),
     questions: detail.questions.map(withImages),
+  });
+});
+
+/**
+ * PUT /api/sessions/:id/participants/:pid/name — body { first_name, last_name }.
+ * Owner only; labs and exams, active or ended. Corrects a name typed wrong
+ * at join: the same rules and Unicode form as joining, and refused with 409
+ * NAME_IN_USE when another seat of the session has that name. The seat
+ * number, progress and answers are unchanged; formulas using first_name /
+ * last_name follow the new name (the participant's page reloads through
+ * /participant/status). An exam seat stays bound to its device; a lab seat
+ * is rejoined with the new name from now on. Logged in the seat's name_log
+ * (shown in the drawer and exports).
+ */
+router.put('/:id/participants/:pid/name', (req, res) => {
+  const row = ownedOr404(req);
+  const p0 = participantOr404(req, row);
+  const first = cleanName(req.body?.first_name);
+  const last = cleanName(req.body?.last_name);
+  const problem = nameProblem(first, last);
+  if (problem) throw httpError(400, problem.replace('your', 'a'));
+  const key = nameKey(first, last);
+  const now = nowIso();
+  let from = null;
+  const { row: p } = updateParticipant(p0.id, (seat) => {
+    if (seat.first_name === first && seat.last_name === last) return null;
+    const clash = q.byNameKey.get(row.id, key);
+    if (clash && clash.id !== seat.id) {
+      throw httpError(
+        409,
+        `${`${clash.first_name} ${clash.last_name}`.trim()} (seat ${clash.seat_number}) already has this name`,
+        'NAME_IN_USE',
+      );
+    }
+    from = { first_name: seat.first_name, last_name: seat.last_name };
+    const changes = jsonArray(seat.name_log);
+    changes.push({
+      from,
+      to: { first_name: first, last_name: last },
+      by: req.instructor.username,
+      at: now,
+    });
+    return { first_name: first, last_name: last, name_key: key, name_log: changes.slice(-50) };
+  });
+  if (from) {
+    log.info('participant.name.changed', {
+      session: row.id,
+      participant: p.id,
+      instructor: req.instructor.id,
+    });
+  }
+  res.json({
+    id: p.id,
+    seat_number: p.seat_number,
+    first_name: p.first_name,
+    last_name: p.last_name,
+    name: `${p.first_name} ${p.last_name}`.trim(),
+    name_changes: jsonArray(p.name_log),
   });
 });
 
@@ -1124,6 +1188,8 @@ router.get('/:id/export', (req, res) => {
       total_seconds: d.total_seconds,
       joined_at: p.joined_at,
       last_seen_at: p.last_seen_at,
+      // Names corrected by an instructor: [{ from, to, by, at }].
+      name_changes: d.name_changes,
       // Time spent per section, in manual order (seconds; the open visit of an
       // in-progress seat is included up to export time).
       section_seconds: d.section_seconds,
@@ -1282,6 +1348,7 @@ function examExport(row) {
       furthest_section: v.furthest_section + 1,
       // Seconds per section in exam order (breaks excluded).
       section_seconds: v.section_seconds,
+      name_changes: v.name_changes,
       joined_at: p.joined_at,
       last_seen_at: p.last_seen_at,
       responses: graded[pi].map((g) => ({

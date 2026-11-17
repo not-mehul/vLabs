@@ -53,6 +53,8 @@ test('a schema-12 (1.18.1) database migrates to the latest schema intact', async
   assert.ok(!columns('participants').includes('answer_log'));
   const jose = db.prepare("SELECT name_key FROM participants WHERE first_name LIKE 'Jos%'").get();
   assert.equal(jose.name_key, jose.name_key.normalize('NFC'));
+  // 15: name corrections.
+  assert.ok(columns('participants').includes('name_log'));
   // 14: exam autosave order.
   assert.ok(columns('participants').includes('answer_meta'));
   assert.deepEqual(db.prepare('SELECT DISTINCT answer_meta FROM participants').all(), [

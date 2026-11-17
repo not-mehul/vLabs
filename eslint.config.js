@@ -50,7 +50,7 @@ export default [
       'no-restricted-syntax': [
         'error',
         ...['Literal[value', 'TemplateElement[value.raw'].map((node) => ({
-          selector: `${node}=/UPDATE\\s+participants\\b[\\s\\S]*\\b(completed_checkpoints|captured_values|checkpoint_log|section_times|hints_taken|revealed_solutions|answers|answer_meta|grades)\\s*=/i]`,
+          selector: `${node}=/UPDATE\\s+participants\\b[\\s\\S]*\\b(completed_checkpoints|captured_values|checkpoint_log|section_times|hints_taken|revealed_solutions|answers|answer_meta|grades|name_log)\\s*=/i]`,
           message:
             'Change per-seat JSON columns with updateParticipant() (server/src/lib/participantUpdate.js).',
         })),

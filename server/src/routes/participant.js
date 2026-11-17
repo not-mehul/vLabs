@@ -17,6 +17,7 @@ import { log } from '../lib/logger.js';
 import { imageUrlMap } from '../lib/images.js';
 import { nextSeatNumber } from '../lib/seatSource.js';
 import { labProgress } from '../lib/labProgress.js';
+import { cleanName, nameKey as nameKeyOf, nameProblem } from '../lib/names.js';
 import { isOptionalSection } from '../../../shared/lab-progress.js';
 import { breaksOf, currentBreak, closeOpenVisit } from '../lib/sectionTiming.js';
 import { labCompletion, logLabCompletion } from '../lib/sessionLifecycle.js';
@@ -94,13 +95,6 @@ function contextFor(p, variables) {
     images: imageUrlMap(),
   });
 }
-
-/** Names as typed, one Unicode form (so "José" matches however it was typed), spaces collapsed. */
-const cleanName = (v) =>
-  String(v || '')
-    .normalize('NFC')
-    .trim()
-    .replace(/\s+/g, ' ');
 
 /** 400/403 unless (section, step) exists and is reachable for this seat. */
 function requireReachableStep(sections, si, sti, completed) {
@@ -181,12 +175,8 @@ function join(req, res) {
   if (!/^\d{6}$/.test(roomCode)) {
     throw httpError(400, 'Enter a valid 6-digit room code');
   }
-  if (!firstName || firstName.length > 60) {
-    throw httpError(400, 'Enter your first name');
-  }
-  if (!lastName || lastName.length > 60) {
-    throw httpError(400, 'Enter your last name');
-  }
+  const problem = nameProblem(firstName, lastName);
+  if (problem) throw httpError(400, problem);
 
   const session = q.sessionByCode.get(roomCode);
   // Uniform error for "wrong code" vs "expired" to avoid leaking which codes
@@ -195,7 +185,7 @@ function join(req, res) {
     throw httpError(401, 'Invalid or expired room code');
   }
 
-  const nameKey = `${firstName} ${lastName}`.toLowerCase();
+  const nameKey = nameKeyOf(firstName, lastName);
   const resumeKeyIn =
     typeof req.body?.resume_key === 'string' ? req.body.resume_key.slice(0, 100) : '';
   let registered;
@@ -599,8 +589,12 @@ router.get('/status', contentLimiter, (req, res) => {
     template_version: req.session.template_version,
     // Labs: the instructor can unlock a checkpoint; a change reloads the manual.
     checkpoints_cleared: completedSetOf(p).size,
-    // The instructor can change the seat (and so its values) mid-session.
+    // The instructor can change the seat (and so its values) mid-session…
     seat_number: p.seat_number,
+    // …or correct the name (formulas using first_name / last_name change):
+    // a change reloads the page.
+    first_name: p.first_name,
+    last_name: p.last_name,
   });
 });
 

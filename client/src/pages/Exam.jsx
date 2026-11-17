@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { api, ApiError, participantSession, clockOffset } from '../api.js';
+import { api, ApiError, participantSession, clockOffset, resumeKeys } from '../api.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import ExamQuestion from '../components/ExamQuestion.jsx';
 import Markdown from '../components/Markdown.jsx';
@@ -154,15 +154,16 @@ export default function Exam() {
       setAnswers({ ...res.answers, ...(saverRef.current?.pendingValues() || {}) });
       setError('');
       participantSession.set({
+        ...resumed,
         token,
         seatNumber: res.seat_number ?? seatNumber,
-        name,
+        name: res.first_name ? `${res.first_name} ${res.last_name}` : name,
         session: { ...session, kind: 'exam', expires_at: res.expires_at },
       });
     } catch (err) {
       if (!handleAuthError(err)) setError(err.message || 'Could not load your exam.');
     }
-  }, [token, seatNumber, name, session, handleAuthError]);
+  }, [token, seatNumber, name, session, resumed, handleAuthError]);
 
   useEffect(() => {
     load();
@@ -178,10 +179,24 @@ export default function Exam() {
         setOffsetMs(clockOffset(st.server_time));
         setOnBreak(Boolean(st.on_break));
         if (st.submitted) setSubmitted(true);
-        // A pushed template, or the instructor changed the seat (new values).
+        // The instructor corrected the name: this device keeps its seat key
+        // under the new name, and values worked out from the name change.
+        const renamed =
+          data &&
+          st.first_name != null &&
+          (st.first_name !== data.first_name || st.last_name !== data.last_name);
+        if (renamed) {
+          resumeKeys.rename(
+            resumed?.roomCode,
+            { first_name: data.first_name, last_name: data.last_name },
+            { first_name: st.first_name, last_name: st.last_name },
+          );
+        }
+        // A pushed template, or the instructor changed the seat or the name (new values).
         if (
           data &&
           (st.template_version !== data.template_version ||
+            renamed ||
             (st.seat_number != null && st.seat_number !== data.seat_number))
         ) {
           load();
@@ -191,7 +206,7 @@ export default function Exam() {
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [token, data, load, handleAuthError]);
+  }, [token, data, load, handleAuthError, resumed?.roomCode]);
 
   // Autosave (lib/answerSaver.js): debounced, one request at a time, queued
   // durably and retried when offline. Recreated per seat (token).

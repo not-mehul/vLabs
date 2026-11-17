@@ -59,6 +59,8 @@ export default function Join() {
         token: res.token,
         seatNumber: res.seat_number,
         name: `${res.first_name} ${res.last_name}`,
+        // Exams: the seat's device key is filed under room code + name.
+        roomCode,
         session: res.session,
       };
       participantSession.set(session);

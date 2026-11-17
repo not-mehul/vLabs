@@ -211,6 +211,9 @@ CREATE TABLE IF NOT EXISTS participants (
   -- a save replayed late from a device's offline queue never overwrites a
   -- newer answer (routes/exam.js).
   answer_meta            TEXT NOT NULL DEFAULT '{}',
+  -- Names corrected by an instructor after joining, oldest first:
+  --   { from: { first_name, last_name }, to: { … }, by: username, at: iso }
+  name_log               TEXT NOT NULL DEFAULT '[]',
   UNIQUE (session_id, seat_number),
   UNIQUE (session_id, name_key)
 );
@@ -544,6 +547,13 @@ const MIGRATIONS = [
     name: 'exam autosave order (participants.answer_meta)',
     up() {
       addColumnIfMissing('participants', 'answer_meta', "TEXT NOT NULL DEFAULT '{}'");
+    },
+  },
+  {
+    version: 15,
+    name: 'participant name corrections (participants.name_log)',
+    up() {
+      addColumnIfMissing('participants', 'name_log', "TEXT NOT NULL DEFAULT '[]'");
     },
   },
 ];

@@ -30,6 +30,7 @@ export const PARTICIPANT_JSON_COLUMNS = Object.freeze([
   'answers',
   'answer_meta',
   'grades',
+  'name_log',
 ]);
 
 const JSON_COLUMNS = new Set(PARTICIPANT_JSON_COLUMNS);
@@ -45,6 +46,10 @@ const WRITABLE = new Set([
   'finished_at',
   'submitted_at',
   'auto_submitted',
+  // A name corrected by the instructor (routes/sessions.js).
+  'first_name',
+  'last_name',
+  'name_key',
 ]);
 
 const byId = db.prepare('SELECT * FROM participants WHERE id = ?');

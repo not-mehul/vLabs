@@ -28,6 +28,14 @@ const csvEsc = (v) => {
 };
 const csvLines = (header, rows) =>
   [header, ...rows].map((r) => r.map(csvEsc).join(',')).join('\n') + '\n';
+/** Name corrections as one cell: "Jon Smiht → Jon Smith (instructor, 2026-…)" joined with " | ". */
+function nameChangesText(changes) {
+  const full = (n) => `${n?.first_name ?? ''} ${n?.last_name ?? ''}`.trim();
+  return (changes || [])
+    .map((c) => `${full(c.from)} → ${full(c.to)} (${c.by}, ${c.at})`)
+    .join(' | ');
+}
+
 /**
  * The time column of a section: `time_s<N>_<title>`, with `_optional` for an
  * optional section (left out of progress, but its time is counted).
@@ -65,6 +73,7 @@ export function participantsToCsv(doc) {
     'name',
     'first_name',
     'last_name',
+    'name_changes',
     'status',
     'current_section',
     'furthest_section',
@@ -102,7 +111,9 @@ export function participantsToCsv(doc) {
     const status = r.complete ? 'complete' : 'in progress';
     const byKey = new Map((r.checkpoints || []).map((c) => [c.key, c]));
     return [
-      ...fixed.map((c) => (c === 'status' ? status : r[c])),
+      ...fixed.map((c) =>
+        c === 'status' ? status : c === 'name_changes' ? nameChangesText(r.name_changes) : r[c],
+      ),
       ...captureCols.map((c) => (r.captured || {})[c]),
       ...sections.map((sec, i) => r.section_seconds?.[i] ?? r.section_times?.[i]?.seconds ?? 0),
       ...checkpoints.flatMap((c) => {
@@ -182,6 +193,7 @@ export function examResultsToCsv(doc) {
     'name',
     'first_name',
     'last_name',
+    'name_changes',
     'submitted',
     'submitted_at',
     'auto_submitted',
@@ -211,7 +223,15 @@ export function examResultsToCsv(doc) {
   const rows = (doc?.participants || []).map((p) => {
     const byKey = new Map((p.responses || []).map((r) => [r.key, r]));
     return [
-      ...fixed.map((c) => (typeof p[c] === 'boolean' ? (p[c] ? 'yes' : 'no') : p[c])),
+      ...fixed.map((c) =>
+        c === 'name_changes'
+          ? nameChangesText(p.name_changes)
+          : typeof p[c] === 'boolean'
+            ? p[c]
+              ? 'yes'
+              : 'no'
+            : p[c],
+      ),
       ...sections.map((_, i) => p.section_seconds?.[i] ?? 0),
       ...questions.flatMap((q) => {
         const r = byKey.get(q.key);

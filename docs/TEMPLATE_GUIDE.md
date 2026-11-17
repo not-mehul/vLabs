@@ -84,7 +84,12 @@ session. Anyone who joins under the same name gets their day-one seat
 number, and so the same values; anyone else is numbered above day one's
 highest seat. **Change seat** in the participant panel fixes typos and name
 clashes: their manual and checkpoint answers switch to the new seat's values
-at once, and checkpoints already cleared stay cleared. **Duplicate** on the
+at once, and checkpoints already cleared stay cleared. **Edit name** in the
+same panel corrects the name itself (the session's owner only, during or
+after the session): the seat and progress stay, formulas using `first_name`
+/ `last_name` (a user name, say) follow the new name and the participant's
+page reloads, and they rejoin with the new name. Another seat with the same
+name refuses it; every correction is listed in the panel and the exports. **Duplicate** on the
 Templates page copies a lab (for next term, or a variant) as a new template
 with its own history.
 

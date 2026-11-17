@@ -107,7 +107,7 @@ const doc = {
 
 test('examResultsToCsv: fixed columns then response/result/points/marker/comment per question', () => {
   const [header, row] = examResultsToCsv(doc).trim().split('\n');
-  assert.ok(header.startsWith('number,name,first_name,last_name,submitted'));
+  assert.ok(header.startsWith('number,name,first_name,last_name,name_changes,submitted'));
   assert.ok(
     header.endsWith(
       'q1_response,q1_result,q1_points,q1_marked_by,q1_comment,' +
