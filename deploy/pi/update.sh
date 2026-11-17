@@ -58,6 +58,15 @@ fi
 echo "  $(git log --oneline "$before".."$after" | wc -l) new commit(s): ${before:0:7} → ${after:0:7}"
 
 bold "3/5  Install + build"
+# Vite 8 (the client build, since 1.20.0) needs Node 22.12 or later; an
+# install from an earlier release may have an older Node 22.
+if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'; then
+  echo "  Node $(node -v) is older than 22.12 — upgrading from NodeSource"
+  [[ -f /etc/apt/sources.list.d/nodesource.list || -f /etc/apt/sources.list.d/nodesource.sources ]] \
+    || curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
+  apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null
+  echo "  node $(node -v)"
+fi
 as_admin "(cd server && npm ci --omit=dev --no-audit --no-fund)"
 as_admin "(cd client && npm ci --no-audit --no-fund && npm run build)"
 chmod -R o+rX "$REPO_DIR"

@@ -65,7 +65,12 @@ apt-get install -y -qq --no-install-recommends \
   ca-certificates curl gnupg git avahi-daemon iproute2 sqlite3 \
   debian-keyring debian-archive-keyring apt-transport-https >/dev/null
 
-if ! command -v node >/dev/null || [[ "$(node -v | cut -d. -f1 | tr -d v)" -lt 22 ]]; then
+# Vite 8 (the client build) needs Node 22.12 or later.
+node_ok() {
+  command -v node >/dev/null &&
+    node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'
+}
+if ! node_ok; then
   echo "  installing Node.js 22 from NodeSource"
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
   apt-get install -y -qq nodejs >/dev/null
