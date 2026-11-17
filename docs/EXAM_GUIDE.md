@@ -253,6 +253,10 @@ Check every part before you hand in. You cannot change your answers after.
   (§4.1).
 - `> optional: true` under a `#` section heading makes it an **optional**
   section (§5): JSON `"optional": true`, the **Optional** box in the Studio.
+- `> id: k3x9a2bq` on the line right under a `#` section heading or a `##`
+  item heading is its stable id. Exports write it; keep it when editing so
+  **Push latest version** moves answers with their questions (§5). Leave it
+  out on new sections and items: saving gives them one.
 - `# [submit] Title` is the submit section (alias `[review]`). Its text is
   shown above the button; `> review: false` leaves out the review. It cannot
   hold questions or steps. Exports always write it.
@@ -416,8 +420,10 @@ session and record who marked and when.
 **Push latest version** works as for labs (TEMPLATE_GUIDE.md §15): answers,
 marks, comments and answer history move with their questions, wherever you
 put them, because every section and item has a stable id. Answers to a
-question you deleted are dropped. A template re-imported from Markdown gets
-new ids and is matched by position.
+question you deleted are dropped. Markdown exports write each id as a
+`> id:` line under its heading; keep those lines when editing. An exam
+rebuilt without them gets new ids: when a push would keep fewer than half of
+the session's ids, the monitor asks before matching answers by position.
 
 **Other instructors** can open your session's monitor from their Sessions
 page (*Other instructors' sessions*) to watch it, read-only: only you can

@@ -33,6 +33,21 @@ function layout(content, kind) {
   return { sections, items, secById, itemById };
 }
 
+/**
+ * How many of the session's section and item ids the new content still has:
+ * { matched, total, ratio } (ratio 1 when the session has no ids at all).
+ * Below 50%, pushing would pair most work up by position instead of by id,
+ * which is why POST /sessions/:id/push-template asks first (LOW_ID_OVERLAP).
+ */
+export function idOverlap(oldContent, newContent, kind) {
+  const oldL = layout(oldContent, kind);
+  const newL = layout(newContent, kind);
+  const ids = [...oldL.secById.keys(), ...oldL.itemById.keys()];
+  const matched = ids.filter((id) => newL.secById.has(id) || newL.itemById.has(id)).length;
+  const total = ids.length;
+  return { matched, total, ratio: total ? matched / total : 1 };
+}
+
 /** True when the new content keeps at least one of the old ids. */
 const sharesIds = (oldL, newL) =>
   [...oldL.secById.keys()].some((id) => newL.secById.has(id)) ||

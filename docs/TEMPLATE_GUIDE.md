@@ -184,7 +184,8 @@ Write **{{ SERIAL }}** on the label and attach it.
 | Front matter | `---` … `---` at the very top | Keys: `title`, `description`, `variables`. Optional but strongly recommended (a template without a title cannot be saved). |
 | Title / description | `title: …`, `description: …` | Single line each. The value runs to the end of the line, colons inside are fine. |
 | Variables block | `variables:` then **indented** `NAME = expression` lines | One per line. The block ends at the first non-indented line. |
-| Section | `# Title` | Required before steps; a step before any `#` gets an implicit "Section 1". Text directly under `#` (before the first `##`) is **discarded**, except a `> minutes:` or `> optional:` line. |
+| Section | `# Title` | Required before steps; a step before any `#` gets an implicit "Section 1". Text directly under `#` (before the first `##`) is **discarded**, except a `> id:`, `> minutes:` or `> optional:` line. |
+| Stable id | `> id: k3x9a2bq` directly under `# Title` or `## [type] Title` | Written by every export; keep it when editing (4–32 letters and digits). It lets **Push latest version** move work with its section or step (§15). Leave it out on new sections and steps: saving gives them one, and gives a copied (duplicate) id a new one. Under a step it must be the line right after the heading; anywhere else it is body text. |
 | Time allocated | `> minutes: N` directly under `# Title` | Optional. Whole minutes, 1–600. See §11.1. |
 | Optional section | `> optional: true` directly under `# Title` | Left out of progress and not needed to finish (§11). JSON: `"optional": true`. In the Studio: the **Optional** box on the section. |
 | Step | `## [type] Title` | `[desk]`, `[computer]` or `[info]`; omitted → `desk`. Title is everything after the bracket. |
@@ -862,11 +863,16 @@ error: it is treated as **no checkpoint** and dropped. Watch for this when a
   a participant's cleared checkpoints, hints, solutions and section times
   **move with their steps and sections** wherever you put them. Work on a
   step or section you deleted is dropped, which can move someone back.
-- Ids are kept in `.json` and `.zip` exports, but not in Markdown. A template
-  re-imported from Markdown (or reverted to a version saved before 1.17.0)
-  gets new ids, and the next push matches by position, as before 1.17.0:
-  text fixes are safe then, but inserting or reordering steps can move
-  participants forwards or backwards.
+- Ids are kept in `.json`, `.zip` and (since 1.20.0) Markdown exports, as a
+  `> id:` line under each heading (§3.2). A template rebuilt without them
+  (Markdown from before 1.20.0 with the lines removed, a template retyped
+  by hand, or a revert to a version saved before 1.17.0) gets new ids.
+- When the new version keeps **fewer than half** of the session's ids, the
+  push asks first: the monitor explains that work will be matched by
+  position, so answers and progress may move to another step, and pushes
+  only when you confirm (API: `409 LOW_ID_OVERLAP` with the overlap, then
+  `{ "allow_positional": true }`). Text fixes are safe then, but inserting
+  or reordering steps can move participants forwards or backwards.
 - Captured values are keyed by name, so renaming a capture orphans the
   stored value (participants would have to re-clear the checkpoint).
 - Archiving a template hides it from the launcher without affecting sessions;

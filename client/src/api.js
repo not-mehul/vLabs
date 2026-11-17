@@ -14,11 +14,14 @@ const PARTICIPANT_KEY = 'vlabs.participant.session';
 const RESUME_KEYS = 'vlabs.resume';
 
 export class ApiError extends Error {
-  constructor(message, status, code, details) {
+  constructor(message, status, code, details, data) {
     super(message);
     this.status = status;
     this.code = code;
     this.details = details;
+    // The whole error body, for errors that carry more (e.g. `overlap` on a
+    // 409 LOW_ID_OVERLAP).
+    this.data = data;
   }
 }
 
@@ -56,6 +59,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
       res.status,
       data && data.code,
       data && data.details,
+      data,
     );
   }
   return data;
@@ -194,7 +198,13 @@ export const api = {
   terminateSession: (token, id) => request(`/sessions/${id}/terminate`, { method: 'POST', token }),
   extendSession: (token, id, minutes) =>
     request(`/sessions/${id}/extend`, { method: 'POST', body: { minutes }, token }),
-  pushTemplate: (token, id) => request(`/sessions/${id}/push-template`, { method: 'POST', token }),
+  /** `allowPositional`: push even when most ids would not match (409 LOW_ID_OVERLAP). */
+  pushTemplate: (token, id, { allowPositional = false } = {}) =>
+    request(`/sessions/${id}/push-template`, {
+      method: 'POST',
+      token,
+      body: allowPositional ? { allow_positional: true } : undefined,
+    }),
   deleteSession: (token, id) => request(`/sessions/${id}`, { method: 'DELETE', token }),
   exportSession: (token, id) => request(`/sessions/${id}/export`, { token }),
   getParticipant: (token, sessionId, participantId) =>

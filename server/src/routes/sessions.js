@@ -62,6 +62,7 @@ import {
   seatSourceSummary,
 } from '../lib/seatSource.js';
 import { log } from '../lib/logger.js';
+import { idOverlap } from '../lib/contentRemap.js';
 
 const router = Router();
 router.use(requireInstructor);
@@ -72,6 +73,7 @@ const DEFAULT_SESSION_MINUTES = Object.freeze({ lab: 8 * 60, exam: 60 });
 const q = {
   codeClash: db.prepare('SELECT 1 FROM sessions WHERE room_code = ? AND is_active = 1'),
   template: db.prepare('SELECT * FROM templates WHERE id = ?'),
+  templateContent: db.prepare('SELECT content FROM templates WHERE id = ?'),
   insert: db.prepare(
     `INSERT INTO sessions
        (room_code, title, kind, template_id, instructor_id, template_version, template_title,
@@ -952,11 +954,33 @@ router.post('/:id/extend', (req, res) => {
  * Checkpoints already cleared are re-evaluated against the new structure, so
  * a reordered manual can move participants forwards or backwards — the UI
  * warns before calling this.
+ *
+ * Work moves by stable id (lib/contentRemap.js). When the new version keeps
+ * fewer than half of the session's ids (a template rebuilt by hand, or a
+ * Markdown file without its `> id:` lines), most work would be paired up by
+ * position instead, so the push is refused with 409 LOW_ID_OVERLAP and the
+ * overlap until it is repeated with { "allow_positional": true }.
  */
 router.post('/:id/push-template', (req, res) => {
   const row = ownedOr404(req);
   if (!row.is_active) throw httpError(409, 'Cannot update an ended session');
   if (!row.template_id) throw httpError(409, 'The master template was deleted; nothing to push');
+  const latest = q.templateContent.get(row.template_id);
+  if (latest && req.body?.allow_positional !== true) {
+    const overlap = idOverlap(jsonArray(row.content), jsonArray(latest.content), row.kind || 'lab');
+    if (overlap.ratio < 0.5) {
+      const pct = Math.round(overlap.ratio * 100);
+      const err = httpError(
+        409,
+        `The new version keeps ${overlap.matched} of this session's ${overlap.total} section and ` +
+          `item ids (${pct}%), so most answers and progress would be matched by position and may ` +
+          'move to different questions. Push anyway with allow_positional.',
+        'LOW_ID_OVERLAP',
+      );
+      err.overlap = overlap;
+      throw err;
+    }
+  }
   const result = snapshotTemplateIntoSession(row.id, row.template_id);
   log.info('session.template.pushed', {
     session: row.id,

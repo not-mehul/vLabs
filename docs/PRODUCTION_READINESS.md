@@ -136,10 +136,10 @@ None of these block a LAN classroom deployment. Ordered by priority.
     shuffling, no per-student time limit (the session expiry is the limit),
     no lockdown or tab-switch detection. Use managed devices / Guided Access
     for high-stakes exams.
-11. **Push after a Markdown re-import.** Stable ids are not written to
-    Markdown, so a template re-imported from `.md` gets new ids and the next
-    push into a live session matches work by position. Re-import from the
-    Studio's `.zip` or `.json` to keep ids.
+11. **Push after rebuilding a template.** Since 1.20.0 Markdown keeps stable
+    ids (`> id:` lines), and a push that would keep fewer than half of a
+    session's ids asks first (`409 LOW_ID_OVERLAP`). A template rebuilt by
+    hand still pairs work up by position once confirmed.
 
 ### Scale and capacity
 

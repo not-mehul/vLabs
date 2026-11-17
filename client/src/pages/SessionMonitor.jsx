@@ -429,8 +429,9 @@ export default function SessionMonitor() {
     setError('');
     setNotice('');
     try {
-      await call(fn);
-      if (okMessage) setNotice(okMessage);
+      const result = await call(fn);
+      // null: the action was called off at a second question (see pushTemplate).
+      if (okMessage && result !== null) setNotice(okMessage);
       await refresh();
     } catch (err) {
       setError(err.message);
@@ -452,8 +453,31 @@ export default function SessionMonitor() {
   // Class-wide break: section timers pause for everyone until it ends.
   const toggleBreak = () => act((t) => api.setBreak(t, id, !data.on_break));
 
+  // A push whose new version keeps under half of this session's ids would
+  // match most work by position: the server says so (409 LOW_ID_OVERLAP) and
+  // the push goes ahead only once the instructor confirms.
+  const pushWithOverlapCheck = async (t) => {
+    try {
+      return await api.pushTemplate(t, id);
+    } catch (err) {
+      if (err.code !== 'LOW_ID_OVERLAP') throw err;
+      const o = err.data?.overlap || {};
+      const what = data.kind === 'exam' ? 'answers and marks' : 'progress';
+      const ok = window.confirm(
+        `Only ${o.matched ?? 0} of this session's ${o.total ?? 0} sections and ` +
+          `${data.kind === 'exam' ? 'questions' : 'steps'} are recognisable in v${data.latest_template_version} ` +
+          `(${Math.round((o.ratio || 0) * 100)}%).\n\n` +
+          `The template was probably rebuilt or re-imported without its ids, so ${what} ` +
+          'will be matched by position instead: some participants may find their work under a ' +
+          'different question or step, or lose it.\n\nPush anyway?',
+      );
+      if (!ok) return null;
+      return api.pushTemplate(t, id, { allowPositional: true });
+    }
+  };
+
   const pushTemplate = () =>
-    act((t) => api.pushTemplate(t, id), {
+    act(pushWithOverlapCheck, {
       confirmText:
         `Push template v${data.latest_template_version} to this live session?\n\n` +
         (data.kind === 'exam'
