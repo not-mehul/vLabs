@@ -469,8 +469,11 @@ with the release that added it):
   `auto_submitted`, `resume_hash` (device binding) and `token_version`
   (bumped when the seat is released). Unique on `(session_id, seat_number)`
   and `(session_id, name_key)`.
-- **`exam_answer_events`** — append-only answer history, one row per change
-  (`participant_id`, `question_key`, `response`, `at`).
+- **`exam_answer_events`** — answer history (`participant_id`,
+  `question_key`, `response`, `at`): a row when an answer changed and its
+  last row is 30 s old, when the participant leaves the section, and at
+  hand-in, so the last row of each question is the value handed in (1.20.0;
+  before, every autosave was a row).
 - **`images`** — `id` (random, in URLs), `name` (unique, case-insensitive;
   what templates reference), `mime`, `size`, `width`, `height`, `data`
   (blob), `created_by`, `created_at`.

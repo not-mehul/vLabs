@@ -27,6 +27,7 @@ import { bearer, identifyToken } from '../lib/tokens.js';
  * - checkpointLimiter: per-seat throttle on unlock-string guessing.
  * - contentLimiter:    per-seat cap on rendered-content pulls / status polls.
  * - actionLimiter:     per-seat cap on hint / progress / solution / finish.
+ * - answerLimiter:     per-seat cap on exam autosaves (300/min).
  *
  * The per-seat limiters MUST be mounted after requireParticipant (they key on
  * req.participant.id).
@@ -133,6 +134,20 @@ export const imageLimiter = rateLimit({
   windowMs: 60_000,
   limit: 3000,
   message: { error: 'Too many image requests. Try again shortly.' },
+});
+
+/**
+ * Exam autosaves (PUT /participant/exam/answer), per seat. Their own bucket,
+ * more generous than actionLimiter: a save is one small row update now that
+ * history rows are throttled (lib/answerHistory.js), and a fast typist on a
+ * client without debouncing could otherwise be refused mid-answer.
+ */
+export const answerLimiter = rateLimit({
+  ...common,
+  keyGenerator: seatKey,
+  windowMs: 60_000,
+  limit: 300,
+  message: { error: 'Too many saves. Please slow down.' },
 });
 
 export const actionLimiter = rateLimit({

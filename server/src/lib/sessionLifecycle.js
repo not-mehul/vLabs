@@ -5,10 +5,11 @@ import { breaksOf, closeOpenVisit } from './sectionTiming.js';
 import { contentRemap, remapParticipant, remapEventKey } from './contentRemap.js';
 import { jsonArray } from './json.js';
 import { updateParticipant } from './participantUpdate.js';
+import { flushAnswerHistory } from './answerHistory.js';
 
 const q = {
   expired: db.prepare(
-    `SELECT id, kind, expires_at, breaks FROM sessions WHERE is_active = 1 AND expires_at < ?`,
+    `SELECT id, kind, expires_at, breaks, content FROM sessions WHERE is_active = 1 AND expires_at < ?`,
   ),
   end: db.prepare('UPDATE sessions SET is_active = 0, ended_at = expires_at WHERE id = ?'),
   openSeats: db.prepare(
@@ -69,20 +70,22 @@ export function sweepExpiredSessions(graceMinutes = config.expiredSessionGraceMi
  */
 export function collectExamSubmissions(session, at) {
   const breaks = breaksOf(session);
+  const content = jsonArray(session.content);
   let n = 0;
   for (const { id } of q.openSeats.all(session.id)) {
-    const { changed } = updateParticipant(id, (p) =>
-      p.submitted_at
-        ? null
-        : {
-            submitted_at: at,
-            completed_at: p.completed_at || at,
-            finished_at: p.finished_at || at,
-            // The open section visit is closed at the same moment: the clock stops.
-            section_times: closeOpenVisit(p, at, breaks),
-            auto_submitted: 1,
-          },
-    );
+    const { changed } = updateParticipant(id, (p) => {
+      if (p.submitted_at) return null;
+      // Handed in as it stands: each answer's last history row is that value.
+      flushAnswerHistory(p, content, at);
+      return {
+        submitted_at: at,
+        completed_at: p.completed_at || at,
+        finished_at: p.finished_at || at,
+        // The open section visit is closed at the same moment: the clock stops.
+        section_times: closeOpenVisit(p, at, breaks),
+        auto_submitted: 1,
+      };
+    });
     if (changed) n += 1;
   }
   if (n) log.info('exam.auto_submitted', { session: session.id, count: n });

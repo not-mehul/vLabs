@@ -397,7 +397,9 @@ The exam monitor shows:
   (it does not lock anything). Click a row for their time per section and their
   whole exam: each question with
   the options (correct and chosen highlighted), their response, the expected
-  answer, the verdict, the history of changes to that answer, and
+  answer, the verdict, the history of changes to that answer (a snapshot at
+  most every 30 s while they type, then on leaving the section and at
+  hand-in, so the last entry is always what was handed in), and
   **Correct / Incorrect / Clear** buttons, a points box for part marks and
   a marker's comment.
 
@@ -445,7 +447,9 @@ From **Download** on the monitor:
   question the response, result (correct / partial / incorrect / needs
   marking / unanswered), points, who marked it and the marker's comment.
 - **Answer key** — every question with options and expected answer.
-- **Answer log** — every answer change across the class, in time order,
+- **Answer log** — the answer history across the class, in time order (as
+  in the participant panel: at most one entry per answer every 30 s while
+  typing, plus one on leaving the section and at hand-in),
   including checklist ticks (question `2.t0` = section 3, its first
   checklist item, counting across all its checklists: *Ticked* /
   *Unticked*). Question keys (`2.1` = section 3, its second question) count

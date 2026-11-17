@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import db from '../db/index.js';
 import { requireParticipant } from '../middleware/auth.js';
-import { actionLimiter, contentLimiter } from '../middleware/rateLimit.js';
+import { actionLimiter, answerLimiter, contentLimiter } from '../middleware/rateLimit.js';
 import { httpError } from '../middleware/errorHandler.js';
 import { nowIso } from '../lib/time.js';
 import { log } from '../lib/logger.js';
@@ -11,13 +10,13 @@ import { jsonArray, jsonObject } from '../lib/json.js';
 import { visitedSections } from '../lib/labProgress.js';
 import { noStore, touchSeat } from '../lib/seatRequest.js';
 import { updateParticipant } from '../lib/participantUpdate.js';
+import { flushAnswerHistory, loggedResponse, recordAnswerChange } from '../lib/answerHistory.js';
 import { injectImages } from '../../../shared/templating.js';
 import { breaksOf, currentBreak, closeOpenVisit } from '../lib/sectionTiming.js';
 import {
   QUESTION_TYPES,
   listQuestions,
   publicQuestion,
-  describeResponse,
   isAnswered,
   examUnlockedSection,
   isExamSectionComplete,
@@ -36,8 +35,8 @@ import {
  * "<section>.t<n>" keys. Participants may move freely back through what they
  * have unlocked. Correct answers and accepted-answer lists never leave the
  * server, and participants are never told whether a response was right.
- * Responses autosave (latest value per question on the seat, every change as a
- * row in exam_answer_events). Time per section is tracked like a lab's (breaks
+ * Responses autosave (latest value per question on the seat; the history in
+ * exam_answer_events is throttled, see lib/answerHistory.js). Time per section is tracked like a lab's (breaks
  * excluded). Once the exam is SUBMITTED nothing more is served: no questions,
  * no answers — the participant cannot go back and review.
  */
@@ -47,32 +46,6 @@ router.use((req, res, next) => {
   if (req.session.kind === 'exam') return next();
   res.status(409).json({ error: 'This session is not an exam', code: 'WRONG_KIND' });
 });
-
-/** History rows kept per question per seat (oldest dropped beyond this). */
-const MAX_EVENTS_PER_QUESTION = 200;
-
-const q = {
-  logEvent: db.prepare(
-    'INSERT INTO exam_answer_events (participant_id, question_key, response, at) VALUES (?, ?, ?, ?)',
-  ),
-  trimEvents: db.prepare(
-    `DELETE FROM exam_answer_events
-      WHERE participant_id = ? AND question_key = ? AND id NOT IN (
-        SELECT id FROM exam_answer_events WHERE participant_id = ? AND question_key = ?
-         ORDER BY id DESC LIMIT ${MAX_EVENTS_PER_QUESTION})`,
-  ),
-  countEvents: db.prepare(
-    'SELECT COUNT(*) AS n FROM exam_answer_events WHERE participant_id = ? AND question_key = ?',
-  ),
-};
-
-/** One answer change's history row (inside the answer's own transaction). */
-function logAnswerEvent(pid, key, response, now) {
-  q.logEvent.run(pid, key, response, now);
-  if (q.countEvents.get(pid, key).n > MAX_EVENTS_PER_QUESTION) {
-    q.trimEvents.run(pid, key, pid, key);
-  }
-}
 
 const contentOf = (session) => jsonArray(session.content);
 const variablesOf = (session) => jsonArray(session.variables);
@@ -196,7 +169,7 @@ router.get('/', contentLimiter, (req, res) => {
  * (ticked) or null / false (unticked). Refused for a locked section and once
  * the exam has been submitted. Returns the (possibly newly) unlocked section.
  */
-router.put('/answer', actionLimiter, (req, res) => {
+router.put('/answer', answerLimiter, (req, res) => {
   const key = String(req.body?.key ?? '');
   const content = contentOf(req.session);
   const entry =
@@ -214,7 +187,7 @@ router.put('/answer', actionLimiter, (req, res) => {
   const now = nowIso();
   let answers;
   let changed = false;
-  // Read, check and save (answer + its history row) in one transaction.
+  // Read, check and save (answer, and its history row when due) in one transaction.
   const { row: p } = updateParticipant(req.participant.id, (seat) => {
     if (seat.submitted_at) {
       throw httpError(409, 'This exam has already been submitted', 'SUBMITTED');
@@ -226,12 +199,9 @@ router.put('/answer', actionLimiter, (req, res) => {
     else delete answers[key];
     if (before === JSON.stringify(answers[key] ?? null)) return null;
     changed = true;
-    const logged = entry.q
-      ? describeResponse(entry.q, value).slice(0, 500)
-      : value
-        ? 'Ticked'
-        : 'Unticked';
-    logAnswerEvent(seat.id, key, logged, now);
+    // History: at most one row per key per 30 s; flushed on leaving the
+    // section and on hand-in (lib/answerHistory.js).
+    recordAnswerChange(seat.id, key, loggedResponse(entry, value), now);
     return { answers, last_seen_at: now };
   });
   const unlocked = examUnlockedSection(content, answers, p.max_section);
@@ -272,6 +242,8 @@ router.post('/progress', actionLimiter, (req, res) => {
     if (si > unlockedFor(content, seat)) throw httpError(403, 'Section is locked');
     if (si === seat.current_section) return null;
     moved = true;
+    // Leaving a section: its answers' history catches up now.
+    flushAnswerHistory(seat, content, now, { onlySection: seat.current_section });
     return {
       section_times: closeOpenVisit(seat, now, breaks),
       current_section: si,
@@ -293,23 +265,23 @@ router.post('/progress', actionLimiter, (req, res) => {
 router.post('/submit', actionLimiter, (req, res) => {
   const breaks = breaksOf(req.session);
   const now = nowIso();
-  const { row: p, changed } = updateParticipant(req.participant.id, (seat) =>
-    seat.submitted_at
-      ? null
-      : {
-          submitted_at: now,
-          completed_at: seat.completed_at || now,
-          finished_at: seat.finished_at || now,
-          // Submitting stops the clock: the open visit is closed at the same moment.
-          section_times: closeOpenVisit(seat, now, breaks),
-          last_seen_at: now,
-        },
-  );
+  const content = contentOf(req.session);
+  const { row: p, changed } = updateParticipant(req.participant.id, (seat) => {
+    if (seat.submitted_at) return null;
+    // Handing in: every answer's last history row is the value handed in.
+    flushAnswerHistory(seat, content, now);
+    return {
+      submitted_at: now,
+      completed_at: seat.completed_at || now,
+      finished_at: seat.finished_at || now,
+      // Submitting stops the clock: the open visit is closed at the same moment.
+      section_times: closeOpenVisit(seat, now, breaks),
+      last_seen_at: now,
+    };
+  });
   if (changed) {
     const all = jsonObject(p.answers);
-    const answered = listQuestions(contentOf(req.session)).filter(({ key }) =>
-      isAnswered(all[key]),
-    ).length;
+    const answered = listQuestions(content).filter(({ key }) => isAnswered(all[key])).length;
     log.info('exam.submitted', { participant: p.id, session: req.session.id, answered });
   }
   noStore(res);
