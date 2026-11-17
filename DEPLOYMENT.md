@@ -36,6 +36,13 @@ partner, which reuses the same scripts on a small VPS.
   sure it can reach NTP (the facility router usually serves it; or
   `timedatectl set-ntp true` and allow UDP 123 out). On a fully offline LAN add
   an RTC module or set the clock after each boot (`sudo date -s "2026-10-01 09:00"`).
+  Since 1.20.0 vLabs helps: at boot it waits up to 90 s for NTP
+  (`systemd-time-wait-sync`, enabled by the installer); while the clock is not
+  synchronised the dashboard shows a banner and launching a session asks for
+  confirmation (API `409 CLOCK_UNSYNCED`); and when the clock jumps by more
+  than a minute (NTP catching up) running sessions' end times, open breaks and
+  section timers are shifted by the jump, so nobody loses time (logged as
+  `clock.jump`).
 
 ### 1.2 Decide how participants reach it
 

@@ -137,6 +137,12 @@ const config = {
   // portal simply shows no addresses (dev machines, other hosts).
   addressesFile: process.env.VLABS_ADDRESSES_FILE || '/run/vlabs-net/addresses.json',
 
+  // Refuse to launch a session while the system clock is not NTP-synchronised
+  // (lib/clock.js). CLOCK_SYNC_CHECK=on|off; default on in production (the
+  // Pi, which has no real-time clock), off elsewhere.
+  clockSyncCheck:
+    (process.env.CLOCK_SYNC_CHECK || (env === 'production' ? 'on' : 'off')).toLowerCase() !== 'off',
+
   // Instructor password policy (applies to the change-password endpoint).
   minPasswordLength: intSetting('MIN_PASSWORD_LENGTH', 10, 1, 200),
 

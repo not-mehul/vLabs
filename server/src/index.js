@@ -33,6 +33,7 @@ const { createApp } = await import('./app.js');
 const { ensureSeed, needsBootstrapInstructor, accountsOnDefaultPassword } =
   await import('./db/seed.js');
 const { sweepExpiredSessions } = await import('./lib/sessionLifecycle.js');
+const { checkClockJump } = await import('./lib/clock.js');
 
 for (const { name, value, fallback } of config.invalidSettings) {
   log.warn('config.invalid', {
@@ -159,6 +160,12 @@ const sweepTimer = setInterval(() => {
 }, 10 * 60_000);
 sweepTimer.unref();
 
+// Clock jumps (NTP correcting a Pi that booted with a stale time): checked
+// every 10 s as well as before each request (lib/clock.js).
+checkClockJump();
+const clockTimer = setInterval(checkClockJump, 10_000);
+clockTimer.unref();
+
 /* ---------------------------------------------------------------------- */
 /*  Graceful shutdown (systemd stop / Ctrl-C).                             */
 /* ---------------------------------------------------------------------- */
@@ -168,6 +175,7 @@ function shutdown(signal) {
   shuttingDown = true;
   log.info('server.shutdown', { signal });
   clearInterval(sweepTimer);
+  clearInterval(clockTimer);
 
   const force = setTimeout(() => {
     log.warn('server.shutdown.forced');

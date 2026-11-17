@@ -224,6 +224,8 @@ export const api = {
     request(`/sessions/${sessionId}/sections/${index}`, { token }),
   /** Where participants can reach this vLabs right now (follows the Pi across networks). */
   serverAddresses: (token) => request('/server/addresses', { token }),
+  /** { synced: true | false | null, source, checked_at, server_time } */
+  serverClock: (token) => request('/server/clock', { token }),
   /** Start (on: true) or end (on: false) a class-wide break. */
   setBreak: (token, id, on) =>
     request(`/sessions/${id}/break`, { method: 'POST', body: { on }, token }),

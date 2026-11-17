@@ -193,7 +193,12 @@ install -m 0644 "$REPO_DIR/deploy/pi/vlabs-caddy-refresh.service" /etc/systemd/s
 # Point the backup unit at the real checkout location (it may not be /opt/vlabs).
 sed -i "s|/opt/vlabs|$REPO_DIR|g" /etc/systemd/system/vlabs.service /etc/systemd/system/vlabs-backup.service \
   /etc/systemd/system/vlabs-caddy-refresh.service
+# Wait (at most 90 s) for NTP before starting vLabs: see time-wait-sync-timeout.conf.
+install -d /etc/systemd/system/systemd-time-wait-sync.service.d
+install -m 0644 "$REPO_DIR/deploy/pi/time-wait-sync-timeout.conf" \
+  /etc/systemd/system/systemd-time-wait-sync.service.d/vlabs-timeout.conf
 systemctl daemon-reload
+systemctl enable systemd-time-wait-sync.service >/dev/null 2>&1 || true
 systemctl enable --now caddy vlabs vlabs-backup.timer >/dev/null
 systemctl enable vlabs-caddy-refresh.service >/dev/null
 systemctl restart caddy vlabs vlabs-caddy-refresh

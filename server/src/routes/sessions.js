@@ -65,6 +65,7 @@ import {
 import { log } from '../lib/logger.js';
 import { idOverlap } from '../lib/contentRemap.js';
 import { updateParticipant } from '../lib/participantUpdate.js';
+import { clockStatus } from '../lib/clock.js';
 
 const router = Router();
 router.use(requireInstructor);
@@ -432,6 +433,17 @@ router.post('/', (req, res) => {
   if (!template) throw httpError(400, 'template_id does not reference a template');
   if (template.archived_at)
     throw httpError(409, 'This template is archived — restore it to launch a session');
+
+  // A Pi has no real-time clock: until NTP has set it, an expiry worked out
+  // now could be days off. Launch only once synchronised, or when told to.
+  if (req.body?.allow_unsynced_clock !== true && clockStatus().synced === false) {
+    throw httpError(
+      409,
+      "This server's clock has not been synchronised yet, so the session's end time could be wrong. " +
+        'Connect the server to a network with internet access and wait a minute, or launch anyway.',
+      'CLOCK_UNSYNCED',
+    );
+  }
 
   const exam = template.kind === 'exam';
   // Default length: a lab day (8 h) or an exam hour.

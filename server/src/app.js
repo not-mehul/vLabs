@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import config from './config.js';
 import db from './db/index.js';
 import { requestLogger } from './lib/logger.js';
+import { checkClockJump } from './lib/clock.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.js';
@@ -90,6 +91,14 @@ export function createApp({
   app.use(express.json({ limit: '1mb' }));
 
   app.use(requestLogger());
+
+  // Before anything reads the time: if the clock jumped since the last check,
+  // active sessions are shifted first (lib/clock.js), so no request sees a
+  // session as expired (or extended) by the jump.
+  app.use((req, res, next) => {
+    checkClockJump();
+    next();
+  });
 
   // Health check (unauthenticated, unlimited) for systemd/Caddy/monitoring.
   // Touches the database so a wedged/locked SQLite file is reported as down.
