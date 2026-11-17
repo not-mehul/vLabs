@@ -54,7 +54,11 @@ export default [
     settings: { react: { version: '18.3' } },
     rules: {
       ...react.configs.flat.recommended.rules,
-      ...reactHooks.configs.recommended.rules,
+      // eslint-plugin-react-hooks 7's `recommended` set adds the React Compiler
+      // rules; this app does not use the compiler, so keep the two classic
+      // rules it was linted with before the upgrade.
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
       // The automatic JSX runtime means React need not be in scope.
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',

@@ -381,7 +381,7 @@ const MIGRATIONS = [
       // copying the history twice.
       db.transaction(() => {
         for (const r of rows) {
-          let entries = [];
+          let entries;
           try {
             entries = JSON.parse(r.answer_log);
           } catch {
