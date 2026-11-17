@@ -71,10 +71,9 @@ file to back up, nothing to keep in sync. Its natural ceiling is one machine
   exam; answer history is append-only.
 - **IP protection**: progressive lab delivery; checkpoint answers, masks and
   exam answers never sent; `no-store` on content; no file downloads.
-- **Browser hardening**: strict CSP without `unsafe-inline` or `unsafe-eval`
-  (the Studio's buttons run through a small interpreter instead),
-  `frame-ancestors 'self'` (only the template editor frames the Studio, same
-  origin), HSTS, `nosniff`, no referrer; Markdown sanitised with DOMPurify;
+- **Browser hardening**: strict CSP without `unsafe-inline` or `unsafe-eval`,
+  `frame-ancestors 'none'` and `X-Frame-Options: DENY` (nothing frames vLabs
+  since 1.20.0, and no `postMessage` listener exists), HSTS, `nosniff`, no referrer; Markdown sanitised with DOMPurify;
   images type-sniffed server-side (no SVG/HTML); CSV exports neutralise
   spreadsheet formulas.
 - **Sandboxed formulas**: a hand-written evaluator, no `eval`, whitelisted

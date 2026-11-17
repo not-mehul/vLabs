@@ -160,3 +160,11 @@ test('express 5: the SPA catch-all (a named wildcard) serves index.html, never f
   assert.equal(api.status, 404);
   assert.deepEqual(await api.json(), { error: 'Not found' });
 });
+
+test("CSP: frame-ancestors 'none' (nothing frames vLabs since the editor is native)", async () => {
+  const res = await fetch(`${base}/api/health`);
+  const csp = res.headers.get('content-security-policy') || '';
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.doesNotMatch(csp, /frame-ancestors 'self'/);
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+});

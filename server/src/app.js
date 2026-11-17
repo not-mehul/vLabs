@@ -62,13 +62,16 @@ export function createApp({
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'none'"],
-          // 'self': the template editor frames vLabs Template Studio (/studio/).
-          frameAncestors: ["'self'"],
+          // Nothing frames vLabs any more (the template editor is native since
+          // 1.20.0; it used to frame the Studio): no clickjacking surface at all.
+          frameAncestors: ["'none'"],
           formAction: ["'self'"],
           upgradeInsecureRequests: config.plainHttp ? null : [],
         },
       },
       ...(config.plainHttp ? { strictTransportSecurity: false } : {}),
+      // Older browsers' equivalent of frame-ancestors 'none'.
+      xFrameOptions: { action: 'deny' },
       // Content is delivered as JSON to the DOM only; discourage embedding.
       crossOriginResourcePolicy: { policy: 'same-origin' },
       referrerPolicy: { policy: 'no-referrer' },
