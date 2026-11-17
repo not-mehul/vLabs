@@ -75,16 +75,19 @@ export function totalBreakSeconds(breaks, now = nowIso()) {
 /**
  * Seconds per section index for one participant: the stored closed visits
  * plus the open visit (unless their clock has stopped), break time excluded.
+ * `keepsCounting[i]`: section i still counts time once the clock has stopped
+ * (a lab's optional sections, which participants often open after
+ * completing the lab).
  */
 export function sectionSecondsView(
   p,
   sectionCount,
-  { now = nowIso(), breaks = [], frozen = false },
+  { now = nowIso(), breaks = [], frozen = false, keepsCounting = [] },
 ) {
   const stored = jsonObject(p.section_times);
   const out = [];
   for (let i = 0; i < sectionCount; i += 1) out.push(Number(stored[String(i)]) || 0);
-  if (!frozen && p.current_section < sectionCount) {
+  if ((!frozen || keepsCounting[p.current_section]) && p.current_section < sectionCount) {
     out[p.current_section] += activeSecondsBetween(p.section_entered_at, now, breaks);
   }
   return out;

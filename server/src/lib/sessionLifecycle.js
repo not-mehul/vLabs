@@ -105,8 +105,14 @@ export function collectExamSubmissions(session, at) {
  */
 export function labCompletion(p, now, breaks = []) {
   if (p.completed_at) return null;
-  // The open section visit is closed at the same moment, so the clock stops.
-  return { completed_at: now, section_times: closeOpenVisit(p, now, breaks) };
+  // The open section visit is closed at the same moment, so the clock stops
+  // (the visit restarts now: an optional section keeps counting, see
+  // participant.js /progress).
+  return {
+    completed_at: now,
+    section_times: closeOpenVisit(p, now, breaks),
+    section_entered_at: now,
+  };
 }
 
 /** @returns {boolean} true when this call recorded the completion */

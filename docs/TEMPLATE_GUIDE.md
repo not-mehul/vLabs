@@ -577,11 +577,16 @@ Understanding delivery helps you place checkpoints well.
   the title made a section optional, and upgrading turned those sections
   into ticked **Optional** boxes. An optional section is only shown as completed, for that participant and in
   the monitor's Sections panel, once they have opened it and cleared its
-  checkpoints: finishing the lab does not complete it.
+  checkpoints: finishing the lab does not complete it. Its **time is
+  counted** like any other section's, even when it is opened after the lab
+  is complete: in the participant drawer, the section's average, median,
+  fastest and slowest times, the participant's total time and the exports
+  (where its column is `time_s<N>_<title>_optional`). Views label it
+  **Optional**.
 - A participant counts as **complete** the moment every counting section is
-  cleared and they have reached the last one — their clock stops and the
-  monitor shows *Complete* even if they keep reviewing or carry on into a
-  wrap-up section. **Finish** then shows the completion screen; it is not
+  cleared and they have reached the last one — their clock stops (except in
+  optional sections, see above) and the monitor shows *Complete* even if
+  they keep reviewing or carry on into a wrap-up section. **Finish** then shows the completion screen; it is not
   required.
 - Participants can always navigate **back** to earlier sections to review;
   the stepper shows locked sections greyed out.

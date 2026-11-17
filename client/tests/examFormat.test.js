@@ -504,3 +504,17 @@ test('stable ids round-trip through exam Markdown (sections, items, submit)', ()
   // Without ids the export is as before (no `> id:` lines).
   assert.doesNotMatch(examToMarkdown(exam), /> id:/);
 });
+
+test('an optional section is labelled in the time column, and its time is exported', () => {
+  const timed = {
+    ...doc,
+    sections: [
+      { number: 1, title: 'Part 1' },
+      { number: 2, title: 'Extra credit', optional: true },
+    ],
+    participants: doc.participants.map((p) => ({ ...p, section_seconds: [61, 95] })),
+  };
+  const [header, row] = examResultsToCsv(timed).trim().split('\n');
+  assert.match(header, /,time_s1_part_1,time_s2_extra_credit_optional,q1_response/);
+  assert.match(row, /,61,95,/);
+});

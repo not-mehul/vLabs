@@ -221,6 +221,8 @@ export function examParticipantDetail(p, content, breaks = [], variables = []) {
       seconds: view.section_seconds[i] || 0,
       minutes: sec.minutes || null,
       current: !view.submitted && p.current_section === i,
+      // Not counted in progress, but its time is (as everywhere).
+      optional: !isSubmitSection(sec) && isOptionalSection(sec),
       done: view.sections_done[i],
     })),
     questions: graded.map((g, i) => {

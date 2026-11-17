@@ -265,6 +265,8 @@ function participantView(p, sections, breaks = []) {
     now,
     breaks,
     frozen: Boolean(p.completed_at),
+    // Optional sections keep counting after completion (participant.js /progress).
+    keepsCounting: sections.map((s) => isOptionalSection(s)),
   });
   const onFurthest = complete ? 0 : sectionSeconds[progress.furthest] || 0;
   const allocated = allocatedSeconds(sections[progress.furthest]);
@@ -301,7 +303,11 @@ function participantView(p, sections, breaks = []) {
     // Judged against the section's allocated minutes (fallback thresholds when unset).
     allocated_seconds: allocated,
     time_status: complete ? 'ok' : timeStatus(onFurthest, allocated),
-    total_seconds: activeSecondsBetween(p.joined_at, clockEnd || now, breaks),
+    // Joined → completed, plus any time spent in optional sections after that.
+    total_seconds: Math.max(
+      activeSecondsBetween(p.joined_at, clockEnd || now, breaks),
+      complete ? sectionSeconds.reduce((n, s) => n + s, 0) : 0,
+    ),
     section_seconds: sectionSeconds,
     progress_pct: progress.progressPct,
     joined_at: p.joined_at,
@@ -1236,6 +1242,8 @@ function examExport(row) {
     number: i + 1,
     title: sec.title || `Section ${i + 1}`,
     question_count: sectionItems(sec).filter(isQuestion).length,
+    // Optional sections are left out of progress; their time is counted.
+    optional: !isSubmitSection(sec) && isOptionalSection(sec),
     minutes: sec.minutes || null,
     avg_seconds: averages[i].avg_seconds,
     completed_count: averages[i].completed_count,

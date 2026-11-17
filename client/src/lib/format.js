@@ -28,6 +28,13 @@ const csvEsc = (v) => {
 };
 const csvLines = (header, rows) =>
   [header, ...rows].map((r) => r.map(csvEsc).join(',')).join('\n') + '\n';
+/**
+ * The time column of a section: `time_s<N>_<title>`, with `_optional` for an
+ * optional section (left out of progress, but its time is counted).
+ */
+const timeColumn = (sec) =>
+  `time_s${sec.number}_${colSlug(sec.title)}${sec.optional ? '_optional' : ''}`;
+
 const colSlug = (t) =>
   String(t || '')
     .toLowerCase()
@@ -80,7 +87,7 @@ export function participantsToCsv(doc) {
   const header = [
     ...fixed,
     ...captureCols.map((c) => `captured_${c}`),
-    ...sections.map((sec) => `time_s${sec.number}_${colSlug(sec.title)}`),
+    ...sections.map(timeColumn),
     ...checkpoints.flatMap((c) => [
       `cp_${c.key}_cleared`,
       `cp_${c.key}_answer`,
@@ -192,7 +199,7 @@ export function examResultsToCsv(doc) {
   ];
   const header = [
     ...fixed,
-    ...sections.map((sec) => `time_s${sec.number}_${colSlug(sec.title)}`),
+    ...sections.map(timeColumn),
     ...questions.flatMap((q) => [
       `q${q.number}_response`,
       `q${q.number}_result`,

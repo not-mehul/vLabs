@@ -410,6 +410,7 @@ function ParticipantExamDrawer({ sessionId, participantId, active, readOnly, onC
                     </span>
                     <span className="timebars__title" title={t.title}>
                       {t.title}
+                      {t.optional && <span className="tag tag--optional">Optional</span>}
                       {t.current && <span className="muted small"> · viewing now</span>}
                     </span>
                     <span

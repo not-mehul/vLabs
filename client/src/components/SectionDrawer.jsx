@@ -105,7 +105,7 @@ export default function SectionDrawer({ sessionId, index, onClose, onParticipant
               <div className="drawer__title">
                 <span className="dist__index">{d.index + 1}</span>
                 <h2>{d.title}</h2>
-                {d.optional && <span className="tag tag--optional">optional</span>}
+                {d.optional && <span className="tag tag--optional">Optional</span>}
               </div>
               <p className="muted small">
                 {d.kind === 'exam'

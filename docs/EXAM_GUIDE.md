@@ -253,6 +253,9 @@ Check every part before you hand in. You cannot change your answers after.
   (§4.1).
 - `> optional: true` under a `#` section heading makes it an **optional**
   section (§5): JSON `"optional": true`, the **Optional** box in the Studio.
+  It is left out of progress, but the time spent in it is counted and shown
+  (labelled **Optional**) in the drawers, section statistics, total time and
+  exports.
 - `> id: k3x9a2bq` on the line right under a `#` section heading or a `##`
   item heading is its stable id. Exports write it; keep it when editing so
   **Push latest version** moves answers with their questions (§5). Leave it

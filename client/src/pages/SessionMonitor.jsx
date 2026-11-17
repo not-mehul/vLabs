@@ -241,7 +241,7 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
                     </span>
                     <span className="timebars__title" title={s.title}>
                       {s.title}
-                      {s.optional && <span className="muted small"> · optional</span>}
+                      {s.optional && <span className="tag tag--optional">Optional</span>}
                       {s.current && <span className="muted small"> · viewing now</span>}
                     </span>
                     <span className="timebars__bar" aria-hidden="true">

@@ -17,6 +17,7 @@ import { log } from '../lib/logger.js';
 import { imageUrlMap } from '../lib/images.js';
 import { nextSeatNumber } from '../lib/seatSource.js';
 import { labProgress } from '../lib/labProgress.js';
+import { isOptionalSection } from '../../../shared/lab-progress.js';
 import { breaksOf, currentBreak, closeOpenVisit } from '../lib/sectionTiming.js';
 import { labCompletion, logLabCompletion } from '../lib/sessionLifecycle.js';
 import { updateParticipant } from '../lib/participantUpdate.js';
@@ -457,12 +458,14 @@ router.post('/progress', actionLimiter, (req, res) => {
       // Close the visit to the section being left (time-per-section
       // analytics), then move. max_section is a monotonic high-water mark so
       // progress never drops when a participant navigates back to review an
-      // earlier section. Once complete the clock is frozen: later visits are
-      // not accumulated.
+      // earlier section. Once complete the clock is frozen — except in
+      // optional sections, which are often opened only after completing the
+      // lab and whose time the monitor must still show.
+      const keepsCounting = !seat.completed_at || isOptionalSection(sections[seat.current_section]);
       Object.assign(patch, {
-        section_times: seat.completed_at
-          ? jsonObject(seat.section_times)
-          : closeOpenVisit(seat, now, breaks),
+        section_times: keepsCounting
+          ? closeOpenVisit(seat, now, breaks)
+          : jsonObject(seat.section_times),
         current_section: si,
         max_section: Math.max(seat.max_section, si),
         section_entered_at: now,
