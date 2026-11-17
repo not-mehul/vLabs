@@ -22,7 +22,13 @@ import serverRoutes from './routes/server.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const healthCheck = db.prepare('SELECT 1 AS ok');
 
-export function createApp() {
+/**
+ * @param {{ clientDist?: string }} [opts] clientDist: the built SPA to serve
+ *   (tests point it at a fixture).
+ */
+export function createApp({
+  clientDist = path.resolve(__dirname, '..', '..', 'client', 'dist'),
+} = {}) {
   const app = express();
 
   // Which proxy hops to trust for X-Forwarded-For. Comes from TRUST_PROXY so
@@ -114,7 +120,6 @@ export function createApp() {
 
   // In production, serve the built SPA and fall back to index.html for client
   // routing. In development the Vite dev server handles the frontend instead.
-  const clientDist = path.resolve(__dirname, '..', '..', 'client', 'dist');
   if (fs.existsSync(clientDist)) {
     app.use(
       express.static(clientDist, {
@@ -134,7 +139,9 @@ export function createApp() {
         },
       }),
     );
-    app.get(/^(?!\/api).*/, (req, res) => {
+    // Express 5 path syntax: a named wildcard ('/{*splat}' also matches '/').
+    app.get('/{*splat}', (req, res, next) => {
+      if (req.path === '/api' || req.path.startsWith('/api/')) return next();
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(clientDist, 'index.html'));
     });

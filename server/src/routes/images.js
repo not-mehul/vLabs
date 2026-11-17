@@ -24,7 +24,7 @@ import { log } from '../lib/logger.js';
  * opening an image-heavy section at once would otherwise be throttled.
  */
 export const publicImageRoutes = Router();
-publicImageRoutes.get('/:id/:name?', imageLimiter, (req, res, next) => {
+function serveImage(req, res, next) {
   // `/:id/references` is the instructor route below, not a file name.
   if (req.params.name === 'references') return next();
   const row = getImage(req.params.id);
@@ -35,7 +35,11 @@ publicImageRoutes.get('/:id/:name?', imageLimiter, (req, res, next) => {
   res.set('Content-Disposition', `inline; filename="${row.name.replace(/"/g, '')}"`);
   res.set('X-Content-Type-Options', 'nosniff');
   res.send(row.data);
-});
+}
+// With or without the file name (two routes rather than Express 5's
+// '/:id{/:name}', so the meaning does not hang on path syntax).
+publicImageRoutes.get('/:id', imageLimiter, serveImage);
+publicImageRoutes.get('/:id/:name', imageLimiter, serveImage);
 
 /* Everything below is instructor-only. */
 const router = Router();

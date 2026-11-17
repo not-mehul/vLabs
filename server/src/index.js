@@ -105,7 +105,14 @@ sweepExpiredSessions();
 
 const app = createApp();
 
-const server = app.listen(config.port, config.host, () => {
+// Express 5 hands a listen error (port in use, address not available) to this
+// callback instead of throwing it: stop, as Express 4 did.
+const server = app.listen(config.port, config.host, (err) => {
+  if (err) {
+    log.error('server.listen.failed', { err, host: config.host, port: config.port });
+    console.error(`  Cannot listen on ${config.host}:${config.port}: ${err.message}`);
+    process.exit(1);
+  }
   console.log(`\n  vLabs API listening on http://${config.host}:${config.port}`);
   console.log(`  Environment: ${config.env}`);
   if (config.env !== 'production') {

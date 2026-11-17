@@ -9,7 +9,10 @@ export function notFound(req, res) {
 /** Centralised error handler. Hides internals in production. */
 // eslint-disable-next-line no-unused-vars -- Express identifies this by arity.
 export function errorHandler(err, req, res, next) {
-  let status = err.status || err.statusCode || 500;
+  let status = Number(err.status || err.statusCode) || 500;
+  // Express 5's res.status() throws on anything but an integer 100–999; an
+  // odd value from a library error must still produce a response.
+  if (!Number.isInteger(status) || status < 400 || status > 599) status = 500;
   let message = err.message || 'Internal server error';
 
   // body-parser errors carry a `type`; give them friendly, non-leaky messages.
