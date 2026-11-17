@@ -4,22 +4,15 @@ import { log } from './logger.js';
 import { breaksOf, closeOpenVisit } from './sectionTiming.js';
 import { contentRemap, remapParticipant, remapEventKey } from './contentRemap.js';
 import { jsonArray } from './json.js';
+import { updateParticipant } from './participantUpdate.js';
 
 const q = {
   expired: db.prepare(
     `SELECT id, kind, expires_at, breaks FROM sessions WHERE is_active = 1 AND expires_at < ?`,
   ),
   end: db.prepare('UPDATE sessions SET is_active = 0, ended_at = expires_at WHERE id = ?'),
-  openSeats: db.prepare('SELECT * FROM participants WHERE session_id = ? AND submitted_at IS NULL'),
-  autoSubmit: db.prepare(
-    `UPDATE participants SET submitted_at = ?, completed_at = COALESCE(completed_at, ?),
-            finished_at = COALESCE(finished_at, ?), section_times = ?, auto_submitted = 1
-      WHERE id = ? AND submitted_at IS NULL`,
-  ),
-  // The open section visit is closed at the same moment, so the clock stops.
-  completeLab: db.prepare(
-    `UPDATE participants SET completed_at = ?, section_times = ?
-      WHERE id = ? AND completed_at IS NULL`,
+  openSeats: db.prepare(
+    'SELECT id FROM participants WHERE session_id = ? AND submitted_at IS NULL',
   ),
   template: db.prepare('SELECT id, title, content, variables, version FROM templates WHERE id = ?'),
   push: db.prepare(
@@ -28,14 +21,7 @@ const q = {
       WHERE id = ?`,
   ),
   session: db.prepare('SELECT id, kind, content, template_version FROM sessions WHERE id = ?'),
-  seats: db.prepare('SELECT * FROM participants WHERE session_id = ?'),
-  moveSeat: db.prepare(
-    `UPDATE participants
-        SET completed_checkpoints = ?, hints_taken = ?, revealed_solutions = ?,
-            checkpoint_log = ?, answers = ?, grades = ?, section_times = ?,
-            current_section = ?, max_section = ?
-      WHERE id = ?`,
-  ),
+  seats: db.prepare('SELECT id FROM participants WHERE session_id = ?'),
   events: db.prepare(
     `SELECT e.id, e.question_key FROM exam_answer_events e
        JOIN participants p ON p.id = e.participant_id WHERE p.session_id = ?`,
@@ -84,9 +70,20 @@ export function sweepExpiredSessions(graceMinutes = config.expiredSessionGraceMi
 export function collectExamSubmissions(session, at) {
   const breaks = breaksOf(session);
   let n = 0;
-  for (const p of q.openSeats.all(session.id)) {
-    const times = closeOpenVisit(p, at, breaks);
-    n += q.autoSubmit.run(at, at, at, JSON.stringify(times), p.id).changes;
+  for (const { id } of q.openSeats.all(session.id)) {
+    const { changed } = updateParticipant(id, (p) =>
+      p.submitted_at
+        ? null
+        : {
+            submitted_at: at,
+            completed_at: p.completed_at || at,
+            finished_at: p.finished_at || at,
+            // The open section visit is closed at the same moment: the clock stops.
+            section_times: closeOpenVisit(p, at, breaks),
+            auto_submitted: 1,
+          },
+    );
+    if (changed) n += 1;
   }
   if (n) log.info('exam.auto_submitted', { session: session.id, count: n });
   return n;
@@ -97,18 +94,27 @@ export function collectExamSubmissions(session, at) {
  * cleared (by the participant, or by an instructor unlocking a checkpoint).
  * Freezes its clock (total time = joined → completed) and lets the monitor
  * show "Complete" even if the participant keeps reviewing instead of
- * pressing Finish. Sets `p.completed_at` when recorded.
+ * pressing Finish.
  *
- * @returns {boolean} true when this call recorded it
+ * labCompletion gives the columns to set (for an updateParticipant patch
+ * that already holds the seat's other changes); completeLabSeat writes them
+ * on their own.
  */
-export function completeLabSeat(p, now, breaks = []) {
-  if (p.completed_at) return false;
-  const times = closeOpenVisit(p, now, breaks);
-  const { changes } = q.completeLab.run(now, JSON.stringify(times), p.id);
-  if (!changes) return false;
+export function labCompletion(p, now, breaks = []) {
+  if (p.completed_at) return null;
+  // The open section visit is closed at the same moment, so the clock stops.
+  return { completed_at: now, section_times: closeOpenVisit(p, now, breaks) };
+}
+
+/** @returns {boolean} true when this call recorded the completion */
+export function completeLabSeat(id, now, breaks = []) {
+  const { row, changed } = updateParticipant(id, (p) => labCompletion(p, now, breaks));
+  if (changed) logLabCompletion(row);
+  return changed;
+}
+
+export function logLabCompletion(p) {
   log.info('participant.completed', { participant: p.id, session: p.session_id });
-  p.completed_at = now;
-  return true;
 }
 
 /**
@@ -136,20 +142,8 @@ export function snapshotTemplateIntoSession(sessionId, templateId) {
       ? contentRemap(jsonArray(before.content), sections, before.kind || 'lab')
       : null;
     if (remap) {
-      for (const p of q.seats.all(sessionId)) {
-        const m = remapParticipant(p, remap);
-        q.moveSeat.run(
-          m.completed_checkpoints,
-          m.hints_taken,
-          m.revealed_solutions,
-          m.checkpoint_log,
-          m.answers,
-          m.grades,
-          m.section_times,
-          m.current_section,
-          m.max_section,
-          p.id,
-        );
+      for (const { id } of q.seats.all(sessionId)) {
+        updateParticipant(id, (p) => remapParticipant(p, remap));
       }
       if (before.kind === 'exam') {
         for (const e of q.events.all(sessionId)) {

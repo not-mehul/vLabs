@@ -51,7 +51,8 @@ import {
   sweepExpiredSessions,
   snapshotTemplateIntoSession,
   collectExamSubmissions,
-  completeLabSeat,
+  labCompletion,
+  logLabCompletion,
 } from '../lib/sessionLifecycle.js';
 import { sectionTimeDetail, labStepStats } from '../lib/sectionDetail.js';
 import {
@@ -63,6 +64,7 @@ import {
 } from '../lib/seatSource.js';
 import { log } from '../lib/logger.js';
 import { idOverlap } from '../lib/contentRemap.js';
+import { updateParticipant } from '../lib/participantUpdate.js';
 
 const router = Router();
 router.use(requireInstructor);
@@ -107,14 +109,9 @@ const q = {
   terminate: db.prepare('UPDATE sessions SET is_active = 0, ended_at = ? WHERE id = ?'),
   extend: db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?'),
   remove: db.prepare('DELETE FROM sessions WHERE id = ?'),
-  setGrades: db.prepare('UPDATE participants SET grades = ? WHERE id = ?'),
   setBreaks: db.prepare('UPDATE sessions SET breaks = ? WHERE id = ?'),
   removeParticipant: db.prepare('DELETE FROM participants WHERE id = ? AND session_id = ?'),
   setSeat: db.prepare('UPDATE participants SET seat_number = ? WHERE id = ?'),
-  setCheckpoints: db.prepare(
-    `UPDATE participants SET completed_checkpoints = ?, captured_values = ?, checkpoint_log = ?
-      WHERE id = ?`,
-  ),
   // Unbinds the exam seat from its device and signs that device out; the next
   // join with the same name (on any device) takes the seat over.
   releaseSeat: db.prepare(
@@ -558,7 +555,7 @@ router.post('/:id/participants/:pid/checkpoints/:key/unlock', (req, res) => {
   const row = ownedOr404(req);
   if (isExam(row)) throw httpError(409, 'Only lab checkpoints can be unlocked');
   if (sessionStatus(row) !== 'active') throw httpError(409, 'The session is not active');
-  const p = participantOr404(req, row);
+  const p0 = participantOr404(req, row);
   const sections = contentOf(row);
   const [si, sti] = String(req.params.key)
     .split('.')
@@ -566,55 +563,65 @@ router.post('/:id/participants/:pid/checkpoints/:key/unlock', (req, res) => {
   const step = sections[si]?.steps?.[sti];
   if (!step || !stepHasCheckpoint(step)) throw httpError(404, 'Checkpoint not found');
   const key = checkpointKey(si, sti);
-  const completed = new Set(jsonArray(p.completed_checkpoints));
-  if (completed.has(key)) return res.json({ ok: true, already: true });
-  if (
-    si > computeUnlockedSection(sections, completed) ||
-    !isStepReachable(sections, si, sti, completed)
-  ) {
-    throw httpError(409, 'The participant has not reached this checkpoint yet');
-  }
-
-  const captured = jsonObject(p.captured_values);
-  const capture = step.checkpoint.capture || null;
-  let value = null;
-  if (capture) {
-    const context = seatContext(variablesOf(row), p.seat_number, {
-      firstName: p.first_name,
-      lastName: p.last_name,
-      captured,
-    });
-    if (checkpointMode(step) === 'pattern') {
-      const typed = typeof req.body?.value === 'string' ? req.body.value : '';
-      const match = matchCheckpoint(step, context, typed);
-      if (!match.ok) {
-        throw httpError(
-          400,
-          `This checkpoint saves the answer as {{ ${capture} }}: enter a value in the expected format`,
-          'VALUE_REQUIRED',
-        );
-      }
-      value = match.value;
-    } else {
-      // The seat's own answer as authored (placeholders resolved, casing kept),
-      // exactly what the participant entering it would have saved.
-      value = injectVariables(String(step.checkpoint.answer), context).trim();
-    }
-    captured[capture] = value;
-  }
-
   const now = nowIso();
-  const entries = jsonArray(p.checkpoint_log);
-  entries.push({ k: key, a: value ?? '', ok: 1, at: now, by: req.instructor.username });
-  completed.add(key);
-  q.setCheckpoints.run(
-    JSON.stringify([...completed]),
-    JSON.stringify(captured),
-    JSON.stringify(entries.slice(-200)),
-    p.id,
-  );
-  // Clearing the last checkpoint completes the lab, as it would for the participant.
-  if (labProgress(sections, p, completed).complete) completeLabSeat(p, now, breaksOf(row));
+  let already = false;
+  const { row: p } = updateParticipant(p0.id, (seat) => {
+    const completed = new Set(jsonArray(seat.completed_checkpoints));
+    if (completed.has(key)) {
+      already = true;
+      return null;
+    }
+    if (
+      si > computeUnlockedSection(sections, completed) ||
+      !isStepReachable(sections, si, sti, completed)
+    ) {
+      throw httpError(409, 'The participant has not reached this checkpoint yet');
+    }
+
+    const captured = jsonObject(seat.captured_values);
+    const capture = step.checkpoint.capture || null;
+    let value = null;
+    if (capture) {
+      const context = seatContext(variablesOf(row), seat.seat_number, {
+        firstName: seat.first_name,
+        lastName: seat.last_name,
+        captured,
+      });
+      if (checkpointMode(step) === 'pattern') {
+        const typed = typeof req.body?.value === 'string' ? req.body.value : '';
+        const match = matchCheckpoint(step, context, typed);
+        if (!match.ok) {
+          throw httpError(
+            400,
+            `This checkpoint saves the answer as {{ ${capture} }}: enter a value in the expected format`,
+            'VALUE_REQUIRED',
+          );
+        }
+        value = match.value;
+      } else {
+        // The seat's own answer as authored (placeholders resolved, casing kept),
+        // exactly what the participant entering it would have saved.
+        value = injectVariables(String(step.checkpoint.answer), context).trim();
+      }
+      captured[capture] = value;
+    }
+
+    const entries = jsonArray(seat.checkpoint_log);
+    entries.push({ k: key, a: value ?? '', ok: 1, at: now, by: req.instructor.username });
+    completed.add(key);
+    const patch = {
+      completed_checkpoints: [...completed],
+      captured_values: captured,
+      checkpoint_log: entries.slice(-200),
+    };
+    // Clearing the last checkpoint completes the lab, as it would for the participant.
+    if (labProgress(sections, seat, completed).complete) {
+      Object.assign(patch, labCompletion(seat, now, breaksOf(row)));
+    }
+    return patch;
+  });
+  if (already) return res.json({ ok: true, already: true });
+  if (p.completed_at === now) logLabCompletion(p);
   log.info('checkpoint.unlocked', {
     session: row.id,
     participant: p.id,
@@ -649,44 +656,44 @@ router.put('/:id/participants/:pid/marks/:key', (req, res) => {
     throw httpError(400, 'Give correct, points or comment');
   }
   const question = entry.q;
-  const grades = jsonObject(p.grades);
-  const mark = { ...(grades[key] || {}) };
-  if (has('correct')) {
-    const verdict = body.correct;
-    if (verdict !== true && verdict !== false && verdict !== null) {
-      throw httpError(400, 'correct must be true, false or null');
+  // Check the request first; apply it to the mark as stored at write time.
+  if (has('correct') && ![true, false, null].includes(body.correct)) {
+    throw httpError(400, 'correct must be true, false or null');
+  }
+  if (has('points') && body.points !== null && !isValidMarkPoints(body.points, question.points)) {
+    throw httpError(400, `points must be from 0 to ${question.points}, in steps of 0.5 (or null)`);
+  }
+  if (has('comment') && body.comment !== null && typeof body.comment !== 'string') {
+    throw httpError(400, 'comment must be text or null');
+  }
+  const comment = has('comment') && body.comment !== null ? body.comment.trim() : '';
+  if (comment.length > 1000) throw httpError(400, 'A comment can be at most 1000 characters');
+
+  let grades;
+  updateParticipant(p.id, (seat) => {
+    grades = jsonObject(seat.grades);
+    const mark = { ...(grades[key] || {}) };
+    if (has('correct')) {
+      delete mark.points;
+      if (body.correct === null) delete mark.correct;
+      else mark.correct = body.correct ? 1 : 0;
     }
-    delete mark.points;
-    if (verdict === null) delete mark.correct;
-    else mark.correct = verdict ? 1 : 0;
-  }
-  if (has('points')) {
-    const points = body.points;
-    if (points !== null && !isValidMarkPoints(points, question.points)) {
-      throw httpError(
-        400,
-        `points must be from 0 to ${question.points}, in steps of 0.5 (or null)`,
-      );
+    if (has('points')) {
+      delete mark.correct;
+      if (body.points === null) delete mark.points;
+      else mark.points = body.points;
     }
-    delete mark.correct;
-    if (points === null) delete mark.points;
-    else mark.points = points;
-  }
-  if (has('comment')) {
-    if (body.comment !== null && typeof body.comment !== 'string') {
-      throw httpError(400, 'comment must be text or null');
+    if (has('comment')) {
+      if (comment) mark.comment = comment;
+      else delete mark.comment;
     }
-    const comment = body.comment === null ? '' : body.comment.trim();
-    if (comment.length > 1000) throw httpError(400, 'A comment can be at most 1000 characters');
-    if (comment) mark.comment = comment;
-    else delete mark.comment;
-  }
-  if ('correct' in mark || 'points' in mark || 'comment' in mark) {
-    grades[key] = { ...mark, by: req.instructor.username, at: nowIso() };
-  } else {
-    delete grades[key];
-  }
-  q.setGrades.run(JSON.stringify(grades), p.id);
+    if ('correct' in mark || 'points' in mark || 'comment' in mark) {
+      grades[key] = { ...mark, by: req.instructor.username, at: nowIso() };
+    } else {
+      delete grades[key];
+    }
+    return { grades };
+  });
   log.info('exam.marked', {
     session: row.id,
     participant: p.id,

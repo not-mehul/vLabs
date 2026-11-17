@@ -40,6 +40,24 @@ export default [
     },
   },
 
+  // ---- Per-seat JSON columns change only through updateParticipant -------
+  // (server/src/lib/participantUpdate.js): one transaction from read to
+  // write, so two requests from one seat never overwrite each other.
+  {
+    files: ['server/src/**/*.js'],
+    ignores: ['server/src/lib/participantUpdate.js', 'server/src/db/index.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...['Literal[value', 'TemplateElement[value.raw'].map((node) => ({
+          selector: `${node}=/UPDATE\\s+participants\\b[\\s\\S]*\\b(completed_checkpoints|captured_values|checkpoint_log|section_times|hints_taken|revealed_solutions|answers|grades)\\s*=/i]`,
+          message:
+            'Change per-seat JSON columns with updateParticipant() (server/src/lib/participantUpdate.js).',
+        })),
+      ],
+    },
+  },
+
   // ---- Client: browser + React + JSX ------------------------------------
   {
     files: ['client/src/**/*.{js,jsx}'],

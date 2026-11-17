@@ -9,7 +9,8 @@ import { imageUrlMap } from '../lib/images.js';
 import { seatExam } from '../lib/examSeat.js';
 import { jsonArray, jsonObject } from '../lib/json.js';
 import { visitedSections } from '../lib/labProgress.js';
-import { freshSeat, noStore, touchSeat } from '../lib/seatRequest.js';
+import { noStore, touchSeat } from '../lib/seatRequest.js';
+import { updateParticipant } from '../lib/participantUpdate.js';
 import { injectImages } from '../../../shared/templating.js';
 import { breaksOf, currentBreak, closeOpenVisit } from '../lib/sectionTiming.js';
 import {
@@ -51,7 +52,6 @@ router.use((req, res, next) => {
 const MAX_EVENTS_PER_QUESTION = 200;
 
 const q = {
-  saveAnswers: db.prepare('UPDATE participants SET answers = ?, last_seen_at = ? WHERE id = ?'),
   logEvent: db.prepare(
     'INSERT INTO exam_answer_events (participant_id, question_key, response, at) VALUES (?, ?, ?, ?)',
   ),
@@ -64,29 +64,15 @@ const q = {
   countEvents: db.prepare(
     'SELECT COUNT(*) AS n FROM exam_answer_events WHERE participant_id = ? AND question_key = ?',
   ),
-  setSection: db.prepare(
-    `UPDATE participants
-        SET current_section = ?, max_section = MAX(max_section, ?),
-            section_times = ?, section_entered_at = ?, last_seen_at = ?
-      WHERE id = ?`,
-  ),
-  // Submitting stops the clock: the open section visit is closed into
-  // section_times at the same moment.
-  submit: db.prepare(
-    `UPDATE participants SET submitted_at = ?, completed_at = COALESCE(completed_at, ?),
-            finished_at = COALESCE(finished_at, ?), section_times = ?, last_seen_at = ?
-      WHERE id = ? AND submitted_at IS NULL`,
-  ),
 };
 
-/** Store one answer change: latest value on the seat, history as one small row. */
-const recordAnswer = db.transaction((p, answers, key, response, now) => {
-  q.saveAnswers.run(JSON.stringify(answers), now, p.id);
-  q.logEvent.run(p.id, key, response, now);
-  if (q.countEvents.get(p.id, key).n > MAX_EVENTS_PER_QUESTION) {
-    q.trimEvents.run(p.id, key, p.id, key);
+/** One answer change's history row (inside the answer's own transaction). */
+function logAnswerEvent(pid, key, response, now) {
+  q.logEvent.run(pid, key, response, now);
+  if (q.countEvents.get(pid, key).n > MAX_EVENTS_PER_QUESTION) {
+    q.trimEvents.run(pid, key, pid, key);
   }
-});
+}
 
 const contentOf = (session) => jsonArray(session.content);
 const variablesOf = (session) => jsonArray(session.variables);
@@ -211,15 +197,12 @@ router.get('/', contentLimiter, (req, res) => {
  * the exam has been submitted. Returns the (possibly newly) unlocked section.
  */
 router.put('/answer', actionLimiter, (req, res) => {
-  const p = freshSeat(req);
-  if (p.submitted_at) throw httpError(409, 'This exam has already been submitted', 'SUBMITTED');
   const key = String(req.body?.key ?? '');
   const content = contentOf(req.session);
   const entry =
     listQuestions(content).find((x) => x.key === key) ||
     listTasks(content).find((x) => x.key === key);
   if (!entry) throw httpError(400, 'Unknown question');
-  if (entry.si > unlockedFor(content, p)) throw httpError(403, 'Section is locked');
 
   const raw = req.body?.value;
   let value = null;
@@ -228,23 +211,35 @@ router.put('/answer', actionLimiter, (req, res) => {
     value = QUESTION_TYPES[entry.q.type].normaliseResponse(raw, entry.q);
   }
 
-  const answers = jsonObject(p.answers);
-  const before = JSON.stringify(answers[key] ?? null);
-  if (isAnswered(value)) answers[key] = value;
-  else delete answers[key];
   const now = nowIso();
+  let answers;
+  let changed = false;
+  // Read, check and save (answer + its history row) in one transaction.
+  const { row: p } = updateParticipant(req.participant.id, (seat) => {
+    if (seat.submitted_at) {
+      throw httpError(409, 'This exam has already been submitted', 'SUBMITTED');
+    }
+    if (entry.si > unlockedFor(content, seat)) throw httpError(403, 'Section is locked');
+    answers = jsonObject(seat.answers);
+    const before = JSON.stringify(answers[key] ?? null);
+    if (isAnswered(value)) answers[key] = value;
+    else delete answers[key];
+    if (before === JSON.stringify(answers[key] ?? null)) return null;
+    changed = true;
+    const logged = entry.q
+      ? describeResponse(entry.q, value).slice(0, 500)
+      : value
+        ? 'Ticked'
+        : 'Unticked';
+    logAnswerEvent(seat.id, key, logged, now);
+    return { answers, last_seen_at: now };
+  });
   const unlocked = examUnlockedSection(content, answers, p.max_section);
   noStore(res);
-  if (before === JSON.stringify(answers[key] ?? null)) {
+  if (!changed) {
     touchSeat(p.id, now);
     return res.json({ ok: true, saved_at: now, unlocked_section: unlocked });
   }
-  const logged = entry.q
-    ? describeResponse(entry.q, value).slice(0, 500)
-    : value
-      ? 'Ticked'
-      : 'Unticked';
-  recordAnswer(p, answers, key, logged, now);
   res.json({
     ok: true,
     saved_at: now,
@@ -260,21 +255,33 @@ router.put('/answer', actionLimiter, (req, res) => {
  * lab. Only unlocked sections; ignored after submission.
  */
 router.post('/progress', actionLimiter, (req, res) => {
-  const p = freshSeat(req);
   const si = Number(req.body?.section_index);
   const content = contentOf(req.session);
   if (!Number.isInteger(si) || si < 0 || si >= content.length) {
     throw httpError(400, 'Invalid section index');
   }
-  if (p.submitted_at) return res.json({ current_section: null, submitted: true });
-  if (si > unlockedFor(content, p)) throw httpError(403, 'Section is locked');
+  const breaks = breaksOf(req.session);
   const now = nowIso();
-  if (si !== p.current_section) {
-    const times = closeOpenVisit(p, now, breaksOf(req.session));
-    q.setSection.run(si, si, JSON.stringify(times), now, now, p.id);
-  } else {
-    touchSeat(p.id, now);
-  }
+  let submitted = false;
+  let moved = false;
+  updateParticipant(req.participant.id, (seat) => {
+    if (seat.submitted_at) {
+      submitted = true;
+      return null;
+    }
+    if (si > unlockedFor(content, seat)) throw httpError(403, 'Section is locked');
+    if (si === seat.current_section) return null;
+    moved = true;
+    return {
+      section_times: closeOpenVisit(seat, now, breaks),
+      current_section: si,
+      max_section: Math.max(seat.max_section, si),
+      section_entered_at: now,
+      last_seen_at: now,
+    };
+  });
+  if (submitted) return res.json({ current_section: null, submitted: true });
+  if (!moved) touchSeat(req.participant.id, now);
   res.json({ current_section: si });
 });
 
@@ -284,13 +291,21 @@ router.post('/progress', actionLimiter, (req, res) => {
  * the participant is not shown a score. The section clock stops here.
  */
 router.post('/submit', actionLimiter, (req, res) => {
-  const p = freshSeat(req);
+  const breaks = breaksOf(req.session);
   const now = nowIso();
-  const times = p.submitted_at
-    ? jsonObject(p.section_times)
-    : closeOpenVisit(p, now, breaksOf(req.session));
-  const { changes } = q.submit.run(now, now, now, JSON.stringify(times), now, p.id);
-  if (changes) {
+  const { row: p, changed } = updateParticipant(req.participant.id, (seat) =>
+    seat.submitted_at
+      ? null
+      : {
+          submitted_at: now,
+          completed_at: seat.completed_at || now,
+          finished_at: seat.finished_at || now,
+          // Submitting stops the clock: the open visit is closed at the same moment.
+          section_times: closeOpenVisit(seat, now, breaks),
+          last_seen_at: now,
+        },
+  );
+  if (changed) {
     const all = jsonObject(p.answers);
     const answered = listQuestions(contentOf(req.session)).filter(({ key }) =>
       isAnswered(all[key]),
@@ -298,7 +313,7 @@ router.post('/submit', actionLimiter, (req, res) => {
     log.info('exam.submitted', { participant: p.id, session: req.session.id, answered });
   }
   noStore(res);
-  res.json({ submitted: true, submitted_at: p.submitted_at || now });
+  res.json({ submitted: true, submitted_at: p.submitted_at });
 });
 
 export default router;

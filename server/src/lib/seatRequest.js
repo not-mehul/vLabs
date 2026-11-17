@@ -7,7 +7,6 @@ import { nowIso } from './time.js';
  */
 
 const q = {
-  byId: db.prepare('SELECT * FROM participants WHERE id = ?'),
   // Presence heartbeat, written at most every TOUCH_EVERY_MS per seat: with
   // synchronous=FULL every write is an fsync, and status polls would otherwise
   // add a write per seat every 15 s for no information gain.
@@ -26,11 +25,3 @@ export function noStore(res) {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.set('Pragma', 'no-cache');
 }
-
-/**
- * The participant row as it is NOW. req.participant was loaded by the auth
- * guard before the (async) rate limiter ran; handlers that read-modify-write
- * JSON columns re-read it so two near-simultaneous requests from one seat can
- * never overwrite each other's change.
- */
-export const freshSeat = (req) => q.byId.get(req.participant.id) || req.participant;
