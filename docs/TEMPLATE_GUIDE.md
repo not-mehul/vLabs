@@ -62,6 +62,13 @@ Applies to vLabs **1.10.0**.
    or `.json`). The Studio flags unknown placeholders as you type, previews
    the manual for any seat number, and the portal keeps a change history
    with revert.
+
+   A `.zip` package holds `template.json` and its images under `images/`
+   (the `template.md` beside them is for people and is not read). A package
+   is refused, with the reason, if an entry name contains `..` or starts
+   with `/`, `\` or a drive letter, if it has more than 200 entries, an
+   image over 3 MB, more than 50 MB in all once unpacked, or an entry
+   compressed more than 100:1. Anything else in it is left out and named.
 3. **Saving validates** the whole template. If any rule in this guide is
    broken the save is refused and every problem is listed with its location
    ("Section 2 · step 3 checkpoint answer"). Nothing partial is stored.

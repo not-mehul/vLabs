@@ -60,3 +60,4 @@ import {
 import { validateTemplatePayload, variableIssues } from '../../../shared/validate-template.js';
 import { validateExamPayload } from '../../../shared/validate-exam.js';
 import { renderMarkdown } from '../../src/lib/markdown.js';
+import { readPackage } from '../../src/lib/zip.js';

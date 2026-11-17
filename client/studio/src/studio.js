@@ -3148,43 +3148,24 @@ async function processImportedFile(file) {
   const sizeKb = (file.size / 1024).toFixed(1);
 
   if (file.name.toLowerCase().endsWith('.zip')) {
-    if (typeof JSZip === 'undefined') {
-      showToast('JSZip is not loaded; cannot extract .zip file.', 'error');
-      return;
-    }
     try {
-      if (statusEl) statusEl.textContent = 'Extracting .zip archive...';
-      const zip = await JSZip.loadAsync(file);
-      const extractedImages = [];
-      const skipped = [];
-      // As vLabs reads a package: the canonical template.json first (it is
-      // lossless), else template.md, else any other .json / .md in it.
-      const entries = Object.values(zip.files).filter(e => !e.dir);
-      const named = (re) => entries.find(e => re.test(e.name.split('/').pop() || ''));
-      const textEntry = named(/^template\.json$/i) || named(/^template\.md$/i)
-        || named(/^[^.].*\.json$/i) || named(/^[^.].*\.(md|markdown|txt)$/i);
-      const mdText = textEntry ? await textEntry.async('string') : '';
-      for (const entry of entries) {
-        const baseName = entry.name.split('/').pop();
-        if (!baseName || baseName.startsWith('.')) continue;
-        // vLabs takes PNG, JPEG, GIF and WebP only (no SVG).
-        if (/\.svg$/i.test(baseName)) skipped.push(baseName);
-        else if (/\.(png|jpe?g|gif|webp)$/i.test(baseName)) {
-          const b64 = await entry.async('base64');
-          const mime = guessImageMimeType(baseName);
-          extractedImages.push({
-            name: normaliseImageName(baseName),
-            url: `data:${mime};base64,${b64}`
-          });
+      if (statusEl) statusEl.textContent = 'Checking the .zip package...';
+      // client/src/lib/zip.js: template.json and images/<name> only, with
+      // entry-name, size and zip-bomb checks made before anything is inflated.
+      const pkg = await readPackage(file);
+      const mdText = pkg.templateJson;
+      const extractedImages = pkg.images.map((img) => {
+        let bin = '';
+        for (let i = 0; i < img.bytes.length; i += 0x8000) {
+          bin += String.fromCharCode.apply(null, img.bytes.subarray(i, i + 0x8000));
         }
-      }
-
-      if (!mdText) {
-        showToast('No template.md or .json file found inside the .zip package.', 'error');
-        return;
-      }
-      if (skipped.length) {
-        showToast(`Left out ${skipped.join(', ')}: vLabs takes PNG, JPEG, GIF and WebP images, not SVG.`, 'error');
+        return {
+          name: normaliseImageName(img.name),
+          url: `data:${guessImageMimeType(img.name)};base64,${btoa(bin)}`
+        };
+      });
+      if (pkg.leftOut.length) {
+        showToast(`Left out ${pkg.leftOut.join(', ')}: a package holds template.json and images/ only.`, 'error');
       }
 
       loadedImportRawContent = mdText;
@@ -3207,7 +3188,7 @@ async function processImportedFile(file) {
       card?.classList.remove('hidden');
       document.getElementById('executeImportBtn')?.removeAttribute('disabled');
     } catch (err) {
-      showToast(`Failed to read .zip archive: ${err.message}`, 'error');
+      showToast(err.name === 'ZipError' ? err.message : `Failed to read .zip archive: ${err.message}`, 'error');
     }
     return;
   }
