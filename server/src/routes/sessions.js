@@ -2,7 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db/index.js';
 import { requireInstructor } from '../middleware/auth.js';
-import { httpError, idParam } from '../middleware/errorHandler.js';
+import { asyncHandler, httpError, idParam } from '../middleware/errorHandler.js';
 import { isoInMinutes, nowIso, secondsBetween, parseUtc } from '../lib/time.js';
 import {
   isSectionCleared,
@@ -66,6 +66,7 @@ import { log } from '../lib/logger.js';
 import { idOverlap } from '../lib/contentRemap.js';
 import { updateParticipant } from '../lib/participantUpdate.js';
 import { clockStatus } from '../lib/clock.js';
+import { joinFailures, resetJoinLimits } from '../middleware/joinLimits.js';
 
 const router = Router();
 router.use(requireInstructor);
@@ -414,6 +415,8 @@ function summarise(row, viewerId) {
     ended_at: row.ended_at,
     // Lets the monitor's countdown correct for the instructor device's clock.
     server_time: nowIso(),
+    // Failed joins over the last 5 minutes, per network (middleware/joinLimits.js).
+    join_failures: sessionStatus(row) === 'active' ? joinFailures(row.id) : null,
   };
 }
 
@@ -1008,6 +1011,25 @@ router.post('/:id/push-template', (req, res) => {
   });
   res.json({ id: row.id, template_version: result.version, section_count: result.section_count });
 });
+
+/**
+ * POST /api/sessions/:id/reset-join-limits — owner only. Forgets this
+ * session's failed joins and lifts the per-network lockouts they caused
+ * (a class that mistyped names, say), so everyone can try again at once.
+ */
+router.post(
+  '/:id/reset-join-limits',
+  asyncHandler(async (req, res) => {
+    const row = ownedOr404(req);
+    const networks = await resetJoinLimits(row.id);
+    log.info('session.join_limits.reset', {
+      session: row.id,
+      networks,
+      instructor: req.instructor.id,
+    });
+    res.json({ ok: true, networks_reset: networks, join_failures: joinFailures(row.id) });
+  }),
+);
 
 /** DELETE /api/sessions/:id — permanently delete a session and its data. */
 router.delete('/:id', (req, res) => {

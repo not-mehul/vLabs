@@ -553,7 +553,8 @@ instructor who launched it can **change** it (`403 NOT_SESSION_OWNER`).
 | `POST`   | `/sessions/:id/terminate`                                 | End now; participant tokens rejected immediately. Exams: every exam not yet submitted is handed in as it stands (`auto_submitted` count in the response)                                                                                                                                                  |
 | `POST`   | `/sessions/:id/break`                                     | `{ on: true \| false }` — start / end a class break: section timers pause for everyone (`409` unless active)                                                                                                                                                                                              |
 | `POST`   | `/sessions/:id/extend`                                    | `{ minutes }` added to the later of now / current expiry                                                                                                                                                                                                                                                  |
-| `POST`   | `/sessions/:id/push-template`                             | Copy the template's latest version into the live session                                                                                                                                                                                                                                                  |
+| `POST`   | `/sessions/:id/push-template`                             | Copy the latest version in; `409 LOW_ID_OVERLAP` + `overlap` unless `{ allow_positional }`                                                                                                                                                                                                                 |
+| `POST`   | `/sessions/:id/reset-join-limits`                         | Owner only: forget the session's failed joins and lift the per-network lockouts (`join_failures` in the detail lists them) |
 | `DELETE` | `/sessions/:id`                                           | Delete session and its participants                                                                                                                                                                                                                                                                       |
 | `GET`    | `/sessions/:id/export`                                    | Full JSON export: `sections[]` + `checkpoints[]` index, per-participant `section_times[]`, `checkpoints[]` (accepted answer + every wrong attempt with timestamps), `hints_opened[]`, `solutions_revealed_list[]`, `captured`, plus a flat chronological `attempts[]` log (works after template deletion) |
 | `GET`    | `/sessions/:id/participants/:pid`                         | One participant in depth: checkpoints with accepted answer + wrong attempts, hints opened, solutions revealed, time per section                                                                                                                                                                           |
@@ -592,9 +593,12 @@ Participant error codes: `SESSION_ENDED`, `SESSION_EXPIRED`, `SEAT_REMOVED`,
 vice versa), `SUBMITTED`. Instructor: `TOKEN_REVOKED`, `VERSION_CONFLICT`.
 
 Rate limits (per minute unless noted): API 300 per identity/IP; library
-images 3000 per IP (they are fetched without a token); join 20 failed
-per IP / 5 min and 300 total per IP / 5 min; login 10 failed per IP / 15 min;
-per seat: checkpoint 30, content/status/solution 120, other actions 120.
+images 3000 per IP (they are fetched without a token); joins: 300 per IP,
+20 failed per IP + room per 5 min (a room's owner can reset them from the
+monitor), 50 failed with codes that are not live rooms per IP per 5 min (a
+live room's code is never refused by that one), failures answer with
+`attempts_left`; login 10 failed per IP / 15 min; per seat: checkpoint 30,
+exam autosaves 300, content/status/solution 120, other actions 120.
 
 ## Configuration
 

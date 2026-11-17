@@ -21,6 +21,7 @@ import Menu from '../components/Menu.jsx';
 import ExamMonitor from '../components/ExamMonitor.jsx';
 import SeatChange from '../components/SeatChange.jsx';
 import SectionFlow, { timeRowClass, timeAgainst } from '../components/SectionFlow.jsx';
+import JoinFailures from '../components/JoinFailures.jsx';
 import SectionDrawer from '../components/SectionDrawer.jsx';
 
 function CopyCode({ code }) {
@@ -450,6 +451,12 @@ export default function SessionMonitor() {
 
   const extend = () => act((t) => api.extendSession(t, id, 30));
 
+  // Lift the per-network join lockouts of this session (typos in names).
+  const resetJoinLimits = () =>
+    act((t) => api.resetJoinLimits(t, id), {
+      okMessage: 'Join limits reset: everyone can try joining again.',
+    });
+
   // Class-wide break: section timers pause for everyone until it ends.
   const toggleBreak = () => act((t) => api.setBreak(t, id, !data.on_break));
 
@@ -650,6 +657,15 @@ export default function SessionMonitor() {
             <Icon name="refresh" size={15} /> Push latest version
           </button>
         </div>
+      )}
+
+      {active && (
+        <JoinFailures
+          failures={data.join_failures}
+          canReset={manage}
+          busy={busy}
+          onReset={resetJoinLimits}
+        />
       )}
 
       <div className="stat-row">

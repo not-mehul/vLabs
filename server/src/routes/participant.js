@@ -2,13 +2,14 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db/index.js';
 import { requireParticipant } from '../middleware/auth.js';
+import { checkpointLimiter, contentLimiter, actionLimiter } from '../middleware/rateLimit.js';
 import {
-  joinFailLimiter,
+  attemptsLeft,
   joinFloodLimiter,
-  checkpointLimiter,
-  contentLimiter,
-  actionLimiter,
-} from '../middleware/rateLimit.js';
+  joinRoomLimiter,
+  joinScanLimiter,
+  trackJoinFailures,
+} from '../middleware/joinLimits.js';
 import { httpError } from '../middleware/errorHandler.js';
 import { signParticipantToken } from '../lib/tokens.js';
 import { nowIso, parseUtc } from '../lib/time.js';
@@ -172,7 +173,7 @@ const registerParticipant = db.transaction((session, firstName, lastName, nameKe
  * back in. Returns a participant token plus lightweight session metadata —
  * never the manual body.
  */
-router.post('/join', joinFloodLimiter, joinFailLimiter, (req, res) => {
+function join(req, res) {
   const roomCode = String(req.body?.room_code || '').trim();
   const firstName = cleanName(req.body?.first_name);
   const lastName = cleanName(req.body?.last_name);
@@ -232,7 +233,24 @@ router.post('/join', joinFloodLimiter, joinFailLimiter, (req, res) => {
       template_version: session.template_version,
     },
   });
-});
+}
+
+router.post(
+  '/join',
+  trackJoinFailures,
+  joinFloodLimiter,
+  joinRoomLimiter,
+  joinScanLimiter,
+  (req, res) => {
+    try {
+      join(req, res);
+    } catch (err) {
+      // How many more failures this network may make (the join page warns).
+      if (err.status >= 400 && err.status < 500) err.attemptsLeft = attemptsLeft(req);
+      throw err;
+    }
+  },
+);
 
 /* -------------------------------------------------------------------------- */
 /*  Everything below requires a live seat. Per-seat rate limiters are mounted */

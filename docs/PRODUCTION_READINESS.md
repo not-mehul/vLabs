@@ -150,7 +150,8 @@ None of these block a LAN classroom deployment. Ordered by priority.
     roughly 30× a real class (Pi ≈ 3–5× slower). A session is capped at 100
     participants; several concurrent classes on one Pi are fine. Beyond one
     box (DEPLOYMENT Part 2) stay on a single VM.
-13. **Room codes** are 6 digits with per-IP failed-join throttling, adequate
+13. **Room codes** are 6 digits with per-IP throttling of codes that are not
+    live rooms (50 / 5 min; a class's typos never block the right code), adequate
     on a LAN. On the internet a distributed guesser could find live codes;
     consider longer codes or join-by-link. **(hosted)**
 

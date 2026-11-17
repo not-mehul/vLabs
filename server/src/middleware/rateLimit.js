@@ -17,12 +17,8 @@ import { bearer, identifyToken } from '../lib/tokens.js';
  * closed by keying on the identity inside a signature-checked token.
  *
  * - apiLimiter:        broad ceiling on the whole API, per identity else per IP.
- * - joinFailLimiter:   per-IP ceiling on room-code guessing; only FAILED joins
- *                      count, so a class registering with the real code is
- *                      never throttled while code enumeration still is.
- * - joinFloodLimiter:  per-IP ceiling on ALL joins (successful included) so
- *                      token minting can't be used as a flood vector. Generous
- *                      enough for a 100-seat class behind one NAT.
+ * - join limiters:     see joinLimits.js (per IP + room code, per IP for
+ *                      unknown codes, and a flood ceiling).
  * - loginLimiter:      per-IP, failed instructor logins only.
  * - checkpointLimiter: per-seat throttle on unlock-string guessing.
  * - contentLimiter:    per-seat cap on rendered-content pulls / status polls.
@@ -33,7 +29,7 @@ import { bearer, identifyToken } from '../lib/tokens.js';
  * req.participant.id).
  */
 
-const common = {
+export const limiterDefaults = {
   standardHeaders: true,
   legacyHeaders: false,
   // We intentionally key on identity or the (trust-proxy-normalised) req.ip.
@@ -70,36 +66,15 @@ function seatKey(req) {
 }
 
 export const apiLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: identityOrIpKey,
   windowMs: 60_000,
   limit: 300,
   message: { error: 'Too many requests. Please slow down.' },
 });
 
-export const joinFailLimiter = rateLimit({
-  ...common,
-  keyGenerator: ipKey,
-  windowMs: 5 * 60_000,
-  limit: 20,
-  // Only failed attempts (invalid/expired code -> 4xx) count, so an entire
-  // class joining with the correct code is never throttled.
-  skipSuccessfulRequests: true,
-  message: {
-    error: 'Too many join attempts. Wait a few minutes and try again.',
-  },
-});
-
-export const joinFloodLimiter = rateLimit({
-  ...common,
-  keyGenerator: ipKey,
-  windowMs: 5 * 60_000,
-  limit: 300,
-  message: { error: 'Too many join requests from this network. Try again shortly.' },
-});
-
 export const loginLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: ipKey,
   windowMs: 15 * 60_000,
   limit: 10,
@@ -108,7 +83,7 @@ export const loginLimiter = rateLimit({
 });
 
 export const checkpointLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: seatKey,
   windowMs: 60_000,
   limit: 30,
@@ -116,7 +91,7 @@ export const checkpointLimiter = rateLimit({
 });
 
 export const contentLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: seatKey,
   windowMs: 60_000,
   limit: 120,
@@ -129,7 +104,7 @@ export const contentLimiter = rateLimit({
  * may open an image-heavy section all at once.
  */
 export const imageLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: ipKey,
   windowMs: 60_000,
   limit: 3000,
@@ -143,7 +118,7 @@ export const imageLimiter = rateLimit({
  * client without debouncing could otherwise be refused mid-answer.
  */
 export const answerLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: seatKey,
   windowMs: 60_000,
   limit: 300,
@@ -151,7 +126,7 @@ export const answerLimiter = rateLimit({
 });
 
 export const actionLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: seatKey,
   windowMs: 60_000,
   limit: 120,

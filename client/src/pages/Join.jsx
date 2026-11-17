@@ -64,7 +64,13 @@ export default function Join() {
       participantSession.set(session);
       navigate(res.session?.kind === 'exam' ? '/exam' : '/lab', { replace: true, state: session });
     } catch (err) {
-      setError(err.message || 'Could not join. Check your code and name.');
+      // Close to a join limit (a class behind one network shares it): say so.
+      const left = err.data?.attempts_left;
+      const warning =
+        Number.isInteger(left) && left > 0 && left <= 5
+          ? ` ${left} attempt${left === 1 ? '' : 's'} left from this network.`
+          : '';
+      setError((err.message || 'Could not join. Check your code and name.') + warning);
       setBusy(false);
     }
   }

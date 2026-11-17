@@ -195,6 +195,9 @@ export const api = {
     request(`/sessions${all ? '?scope=all' : ''}`, { token }),
   getSession: (token, id) => request(`/sessions/${id}`, { token }),
   createSession: (token, payload) => request('/sessions', { method: 'POST', body: payload, token }),
+  /** Owner only: forget a session's failed joins and lift the lockouts they caused. */
+  resetJoinLimits: (token, id) =>
+    request(`/sessions/${id}/reset-join-limits`, { method: 'POST', token }),
   terminateSession: (token, id) => request(`/sessions/${id}/terminate`, { method: 'POST', token }),
   extendSession: (token, id, minutes) =>
     request(`/sessions/${id}/extend`, { method: 'POST', body: { minutes }, token }),

@@ -36,6 +36,8 @@ export function errorHandler(err, req, res, next) {
   // The image already in the library on a 409 IMAGE_EXISTS (the editor asks
   // before replacing it, naming the templates that use it).
   if (err.existing && status < 500) body.existing = err.existing;
+  // Failed joins: attempts left before this network is refused (join page).
+  if (Number.isInteger(err.attemptsLeft) && status < 500) body.attempts_left = err.attemptsLeft;
   // How many of a session's ids a push keeps, on a 409 LOW_ID_OVERLAP.
   if (err.overlap && status < 500) body.overlap = err.overlap;
   res.status(status).json(body);

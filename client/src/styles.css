@@ -3572,3 +3572,25 @@ body.has-drawer {
   border-radius: var(--radius);
   background: var(--surface);
 }
+
+/* ---------------------- Failed joins (session monitor) ------------------ */
+.join-failures {
+  display: block;
+}
+.join-failures > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+}
+.join-failures > summary::-webkit-details-marker {
+  display: none;
+}
+.join-failures > summary > span {
+  flex: 1 1 16rem;
+}
+.join-failures .table-wrap {
+  margin-top: 0.75rem;
+}
