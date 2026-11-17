@@ -3,10 +3,8 @@
  * the instructor portal and vLabs Template Studio (which bundles this file),
  * so a template previews in the Studio exactly as participants see it.
  */
-import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-
-marked.setOptions({ breaks: true, gfm: true });
+import { markdownToHtml } from './markdown-html.js';
 
 // Open every rendered link in a new tab, safely. Registered once at module load.
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -44,5 +42,5 @@ const SANITIZE_OPTIONS = {
  * templates, but it is still sanitised as defence-in-depth against stored XSS.
  */
 export function renderMarkdown(text) {
-  return DOMPurify.sanitize(marked.parse(String(text || '')), SANITIZE_OPTIONS);
+  return DOMPurify.sanitize(markdownToHtml(text), SANITIZE_OPTIONS);
 }
