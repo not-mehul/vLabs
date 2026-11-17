@@ -162,8 +162,35 @@ router.get('/', contentLimiter, (req, res) => {
 });
 
 /**
+ * The order stamp a client sends with an autosave (all optional; older
+ * clients send none): `seq` counts up per answer key on one device, `client_at`
+ * is the device's time (ms), `device` a random id kept by the browser.
+ */
+function saveStamp(body) {
+  const seq = Number(body?.seq);
+  const at = Number(body?.client_at);
+  const device = typeof body?.device === 'string' ? body.device.slice(0, 64) : '';
+  if (!Number.isInteger(seq) || seq < 0 || !Number.isFinite(at) || !device) return null;
+  return { seq, at, device };
+}
+
+/**
+ * True when a save is older than the one already applied to its key: a lower
+ * (or equal) sequence number from the same device, or an earlier client time
+ * from another device (a queue replayed after the seat moved devices).
+ */
+function isStale(prev, next) {
+  if (!prev) return false;
+  if (prev.device === next.device) return next.seq <= prev.seq;
+  return next.at < prev.at;
+}
+
+/**
  * PUT /api/participant/exam/answer
- * Body: { key: "section.question", value } — value null clears the response.
+ * Body: { key: "section.question", value, seq?, client_at?, device? } — value
+ * null clears the response. With the order stamp (see saveStamp), a save
+ * older than the stored one is ignored (`ignored: true`): the client's offline
+ * queue may replay saves after newer ones already reached the server.
  * Shapes: single → option index, multiple → array of indices, truefalse →
  * boolean, short / long → text. A checklist item ("section.tN") takes true
  * (ticked) or null / false (unticked). Refused for a locked section and once
@@ -185,8 +212,10 @@ router.put('/answer', answerLimiter, (req, res) => {
   }
 
   const now = nowIso();
+  const stamp = saveStamp(req.body);
   let answers;
   let changed = false;
+  let ignored = false;
   // Read, check and save (answer, and its history row when due) in one transaction.
   const { row: p } = updateParticipant(req.participant.id, (seat) => {
     if (seat.submitted_at) {
@@ -194,6 +223,11 @@ router.put('/answer', answerLimiter, (req, res) => {
     }
     if (entry.si > unlockedFor(content, seat)) throw httpError(403, 'Section is locked');
     answers = jsonObject(seat.answers);
+    const meta = jsonObject(seat.answer_meta);
+    if (stamp && isStale(meta[key], stamp)) {
+      ignored = true;
+      return null;
+    }
     const before = JSON.stringify(answers[key] ?? null);
     if (isAnswered(value)) answers[key] = value;
     else delete answers[key];
@@ -202,13 +236,19 @@ router.put('/answer', answerLimiter, (req, res) => {
     // History: at most one row per key per 30 s; flushed on leaving the
     // section and on hand-in (lib/answerHistory.js).
     recordAnswerChange(seat.id, key, loggedResponse(entry, value), now);
-    return { answers, last_seen_at: now };
+    if (stamp) meta[key] = stamp;
+    return { answers, ...(stamp ? { answer_meta: meta } : {}), last_seen_at: now };
   });
   const unlocked = examUnlockedSection(content, answers, p.max_section);
   noStore(res);
   if (!changed) {
     touchSeat(p.id, now);
-    return res.json({ ok: true, saved_at: now, unlocked_section: unlocked });
+    return res.json({
+      ok: true,
+      saved_at: now,
+      unlocked_section: unlocked,
+      ...(ignored ? { ignored: true } : {}),
+    });
   }
   res.json({
     ok: true,

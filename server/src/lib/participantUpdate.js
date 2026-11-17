@@ -28,6 +28,7 @@ export const PARTICIPANT_JSON_COLUMNS = Object.freeze([
   'hints_taken',
   'revealed_solutions',
   'answers',
+  'answer_meta',
   'grades',
 ]);
 

@@ -20,9 +20,13 @@ db.pragma('journal_mode = WAL');
 // WAL without an fsync until the next checkpoint (up to ~1000 pages, which a
 // quiet Pi can take days to reach). Pulling the power — the usual way a
 // classroom Pi gets "rebooted" — then silently rolled back recent writes such
-// as a password change. FULL fsyncs the WAL on every commit; the write volume
-// here (progress pings, answers) is far below what an SD card handles.
-db.pragma('synchronous = FULL');
+// as a password change. FULL fsyncs the WAL on every commit.
+//
+// DB_SYNCHRONOUS=NORMAL trades that for speed on slow storage (an SD card
+// under 100 seats autosaving): commits wait for no fsync, and a power cut can
+// lose the last moments of writes — never corrupt the database (WAL).
+// Measure first: server/scripts/fsync-bench.mjs, load/README.md.
+db.pragma(`synchronous = ${config.dbSynchronous}`);
 db.pragma('foreign_keys = ON');
 db.pragma('busy_timeout = 5000');
 
@@ -202,6 +206,11 @@ CREATE TABLE IF NOT EXISTS participants (
   -- Bumped when the instructor releases the seat; participant tokens carry it,
   -- so the previous device is signed out.
   token_version          INTEGER NOT NULL DEFAULT 0,
+  -- Exam autosaves: per answer key, the last accepted save's
+  -- { seq, at, device } (client sequence number, client time, device id), so
+  -- a save replayed late from a device's offline queue never overwrites a
+  -- newer answer (routes/exam.js).
+  answer_meta            TEXT NOT NULL DEFAULT '{}',
   UNIQUE (session_id, seat_number),
   UNIQUE (session_id, name_key)
 );
@@ -528,6 +537,13 @@ const MIGRATIONS = [
       if (columns('participants').includes('answer_log')) {
         db.exec('ALTER TABLE participants DROP COLUMN answer_log');
       }
+    },
+  },
+  {
+    version: 14,
+    name: 'exam autosave order (participants.answer_meta)',
+    up() {
+      addColumnIfMissing('participants', 'answer_meta', "TEXT NOT NULL DEFAULT '{}'");
     },
   },
 ];

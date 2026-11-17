@@ -81,7 +81,10 @@ file to back up, nothing to keep in sync. Its natural ceiling is one machine
   functions, length and depth caps; the Studio uses the same module.
 - **Rate limiting** keyed on verified identity (seat / instructor), per-IP for
   anonymous routes; join brute-force and flood limits.
-- **Data safety**: durable writes (`synchronous=FULL`); append-only template
+- **Data safety**: durable writes (`synchronous=FULL` by default;
+  `DB_SYNCHRONOUS=NORMAL` is faster on SD cards and can lose the last
+  moments of writes on a power cut, never corrupting: measure with
+  `load/README.md` before choosing); append-only template
   audit (DB triggers); sessions keep their own template copy, and pushing a
   new version moves work by stable id; archive-by-default; online backups;
   ordered, one-way migrations run on start.

@@ -342,8 +342,13 @@ export const api = {
   /* ------------------------------ Exam (participant) --------------------- */
 
   exam: (token) => request('/participant/exam', { token }),
-  saveAnswer: (token, key, value) =>
-    request('/participant/exam/answer', { method: 'PUT', body: { key, value }, token }),
+  /** `stamp`: { seq, client_at, device } — the server ignores a save older than the stored one. */
+  saveAnswer: (token, key, value, stamp = {}) =>
+    request('/participant/exam/answer', {
+      method: 'PUT',
+      body: { key, value, ...stamp },
+      token,
+    }),
   submitExam: (token) => request('/participant/exam/submit', { method: 'POST', token }),
   /** Exams: the section being viewed (time per section, furthest section). */
   examProgress: (token, sectionIndex) =>
@@ -356,13 +361,13 @@ export const api = {
    * Fire-and-forget save that survives the page closing (fetch keepalive):
    * used to flush a typed answer still waiting for its debounce on pagehide.
    */
-  saveAnswerOnExit: (token, key, value) => {
+  saveAnswerOnExit: (token, key, value, stamp = {}) => {
     try {
       fetch('/api/participant/exam/answer', {
         method: 'PUT',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ key, value }),
+        body: JSON.stringify({ key, value, ...stamp }),
       }).catch(() => {});
     } catch {
       /* best effort */

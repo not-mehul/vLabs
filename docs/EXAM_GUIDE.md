@@ -294,10 +294,15 @@ rewrite their `# [info]` sections as ordinary `#` sections.
   participant can hand in with questions left blank, unless that section
   has a checklist, which must be ticked first. With the review on, it lists
   any unanswered questions and unfinished checklists.
-- Answers **save automatically**: choices immediately, typed answers after a
-  short pause or when the field loses focus. The header shows one save
-  indicator for the whole exam (a cloud: *Saving…*, *Saved*, or *Not saved,
-  retrying*). There is no mark beside each question, so "saved" is never
+- Answers **save automatically**: choices immediately, typed answers after
+  1.5 s without typing (and at least every 10 s while typing goes on) or
+  when the field loses focus. The header shows one save indicator for the
+  whole exam (a cloud: *Saving…*, *Saved*, or *Offline – will retry*).
+  Without a connection, answers are kept on the device (in the browser's
+  storage) and sent, oldest first, as soon as it is back, even after a
+  reload; the server never lets a late copy overwrite a newer answer.
+  **Submit** first saves everything; offline it says so and keeps the exam
+  open. There is no mark beside each question, so "saved" is never
   mistaken for "correct". Leaving and rejoining with the same name resumes.
 - Ticking a checklist item saves at once. **Next** opens the following
   section and **Previous** the one before it. Links in the review open the
@@ -309,7 +314,7 @@ rewrite their `# [info]` sections as ordinary `#` sections.
   **Move to another device** in the monitor. The student then joins again on
   any device and gets their answers back (the old device is signed out).
 - A typed answer still waiting to autosave is sent when the tab is hidden or
-  closed.
+  closed (and stays on the device in case that does not get through).
 - **Submit is final.** After submitting, the participant sees only *Exam
   completed: your exam is complete and your answers have been recorded*.
   They **cannot go back

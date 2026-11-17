@@ -1040,7 +1040,7 @@ test('template audit log is append-only (immutability triggers)', () => {
 });
 
 test('database schema version is recorded (migration 13: stored admin flag)', () => {
-  assert.equal(db.pragma('user_version', { simple: true }), 13);
+  assert.equal(db.pragma('user_version', { simple: true }), 14);
   const sessionCols = db
     .prepare('PRAGMA table_info(sessions)')
     .all()

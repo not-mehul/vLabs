@@ -403,7 +403,11 @@ test('a database from a newer release is refused at start-up', async () => {
       timeout: 20_000,
     });
     assert.equal(out.status, 1);
-    assert.match(out.stderr, /schema version 99; this vLabs understands up to 13/);
+    const { LATEST_SCHEMA } = await import('../src/db/index.js');
+    assert.match(
+      out.stderr,
+      new RegExp(`schema version 99; this vLabs understands up to ${LATEST_SCHEMA}\\.`),
+    );
     // Untouched: no migration ran and no table was created.
     const after = new Database(newer, { readonly: true });
     assert.equal(after.pragma('user_version', { simple: true }), 99);

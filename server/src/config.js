@@ -84,6 +84,16 @@ function intSetting(name, fallback, min, max) {
   return fallback;
 }
 
+/** One of `allowed` (case-insensitive); anything else falls back (and is reported). */
+function enumSetting(name, fallback, allowed) {
+  const raw = process.env[name];
+  if (raw === undefined || String(raw).trim() === '') return fallback;
+  const v = String(raw).trim().toUpperCase();
+  if (allowed.includes(v)) return v;
+  invalidSettings.push({ name, value: raw, fallback });
+  return fallback;
+}
+
 const env = process.env.NODE_ENV || 'development';
 
 const config = {
@@ -98,6 +108,11 @@ const config = {
 
   // Absolute path to the SQLite database file.
   dbPath: process.env.DB_PATH || path.resolve(__dirname, '..', 'data', 'vlabs.sqlite'),
+
+  // SQLite durability (WAL either way): FULL (default) fsyncs every commit;
+  // NORMAL can lose the last moments of commits on a power cut, never
+  // corrupts. See db/index.js.
+  dbSynchronous: enumSetting('DB_SYNCHRONOUS', 'FULL', ['FULL', 'NORMAL']),
 
   // Express `trust proxy`. MUST match the real topology: when the app is
   // exposed directly, trusting X-Forwarded-For lets clients spoof their IP and
