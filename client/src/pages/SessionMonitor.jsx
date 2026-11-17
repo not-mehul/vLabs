@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { usePolling } from '../hooks/usePolling.js';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router';
 import { api, copyToClipboard, clockOffset } from '../api.js';
 import { downloadFile } from '../lib/files.js';
 import {

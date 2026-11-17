@@ -127,11 +127,11 @@ None of these block a LAN classroom deployment. Ordered by priority.
    deleted by hand. Decide a retention period (especially for exam results)
    and either delete sessions after exporting or add a retention job.
    Deleting is irreversible.
-9. **react-router advisories (moderate)**: an open redirect via backslash
-   paths in `<Link>`/`navigate`, and an SSR hydration issue. Not reachable
-   here: the only dynamic navigation target is router state set by the app,
-   limited to portal paths, and there is no SSR. The fix is the breaking
-   react-router v7 upgrade; plan it, don't force it.
+9. **react-router advisories**: resolved in 1.20.0 by the react-router 7
+   upgrade. The app's one dynamic navigation target (the page to return to
+   after signing in) also goes through its own guard
+   (`client/src/lib/safePath.js`), which refuses absolute URLs, backslashes
+   and dot segments.
 10. **Exam anti-cheating features** are not in scope: no question or option
     shuffling, no per-student time limit (the session expiry is the limit),
     no lockdown or tab-switch detection. Use managed devices / Guided Access

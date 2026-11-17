@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router';
 import { useAuth } from '../context/AuthContext.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
+import { safeInternalPath } from '../lib/safePath.js';
 
 export default function InstructorLogin() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   // Only ever back into the portal (never an outside or odd-looking path).
-  const back = location.state?.from?.pathname;
-  const from = /^\/instructor(\/|$)/.test(back || '') ? back : '/instructor';
+  const from = safeInternalPath(location.state?.from?.pathname, '/instructor') || '/instructor';
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

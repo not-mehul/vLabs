@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router';
 import { useAuth } from './context/AuthContext.jsx';
 import Join from './pages/Join.jsx';
 import Lab from './pages/Lab.jsx';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useInstructorApi } from '../hooks/useInstructorApi.js';
 import { useTheme } from '../context/ThemeContext.jsx';

@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 // Latin subset only — the UI is English, so shipping the latin-ext / devanagari
 // subsets would add hundreds of KB of unused font payload.
 // Inter + JetBrains Mono, the vLabs Template Studio typefaces, self-hosted

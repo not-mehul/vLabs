@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { api } from '../api.js';
 import { formatDateTime } from '../lib/datetime.js';
 import { rowLink, stopRowClick } from '../lib/rowLink.js';
