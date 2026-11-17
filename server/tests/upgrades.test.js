@@ -20,3 +20,17 @@ test('dotenv: loading the config prints nothing (dotenv 17+ logs unless quiet)',
   assert.doesNotMatch(r.stdout, /dotenv/i);
   assert.doesNotMatch(r.stderr, /dotenv/i);
 });
+
+test('bcryptjs 3: a $2a$ hash written by bcryptjs 2.4.3 still verifies', async () => {
+  // The same default import the app uses (routes/auth.js, db/seed.js).
+  const { default: bcrypt } = await import('bcryptjs');
+  // Generated with bcryptjs 2.4.3: hashSync('correct horse battery', 10).
+  const legacy = '$2a$10$y1XCWjvXa/R/1ky4vbCaBu2ISwD/6Jx.YR/DuT.bwuXK3C3zuRo6O';
+  assert.equal(await bcrypt.compare('correct horse battery', legacy), true);
+  assert.equal(await bcrypt.compare('wrong horse battery', legacy), false);
+  assert.equal(bcrypt.compareSync('correct horse battery', legacy), true);
+  // New hashes (bcryptjs 3 writes $2b$) verify too.
+  const fresh = await bcrypt.hash('another password', 4);
+  assert.match(fresh, /^\$2[ab]\$04\$/);
+  assert.equal(await bcrypt.compare('another password', fresh), true);
+});
