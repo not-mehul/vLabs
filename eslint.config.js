@@ -114,12 +114,29 @@ export default [
 
   // ---- Config files + repo scripts run under Node -----------------------
   {
-    files: ['**/*.config.js', 'eslint.config.js', 'scripts/**/*.js', 'client/studio/*.mjs'],
+    files: [
+      '**/*.config.js',
+      'eslint.config.js',
+      'scripts/**/*.js',
+      'client/studio/*.mjs',
+      'server/scripts/*.mjs',
+    ],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'module',
       globals: { ...globals.node },
     },
+  },
+
+  // ---- k6 load scripts (load/README.md): k6's own runtime ---------------
+  {
+    files: ['load/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' },
+    },
+    rules: { 'no-unused-vars': noUnusedVars },
   },
 
   // Disable stylistic rules that Prettier owns.

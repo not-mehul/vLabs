@@ -143,6 +143,12 @@ const config = {
   clockSyncCheck:
     (process.env.CLOCK_SYNC_CHECK || (env === 'production' ? 'on' : 'off')).toLowerCase() !== 'off',
 
+  // LOG_EVENT_LOOP=1: log the event loop's delay (p50/p99/max) every 10 s
+  // (lib/eventLoop.js), for load tests.
+  logEventLoop: ['1', 'true', 'on', 'yes'].includes(
+    String(process.env.LOG_EVENT_LOOP || '').toLowerCase(),
+  ),
+
   // Instructor password policy (applies to the change-password endpoint).
   minPasswordLength: intSetting('MIN_PASSWORD_LENGTH', 10, 1, 200),
 

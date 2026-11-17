@@ -34,6 +34,7 @@ const { ensureSeed, needsBootstrapInstructor, accountsOnDefaultPassword } =
   await import('./db/seed.js');
 const { sweepExpiredSessions } = await import('./lib/sessionLifecycle.js');
 const { checkClockJump } = await import('./lib/clock.js');
+const { startEventLoopLog } = await import('./lib/eventLoop.js');
 
 for (const { name, value, fallback } of config.invalidSettings) {
   log.warn('config.invalid', {
@@ -165,6 +166,9 @@ sweepTimer.unref();
 checkClockJump();
 const clockTimer = setInterval(checkClockJump, 10_000);
 clockTimer.unref();
+
+// LOG_EVENT_LOOP=1: event-loop delay every 10 s, for load tests (load/README.md).
+if (config.logEventLoop) startEventLoopLog();
 
 /* ---------------------------------------------------------------------- */
 /*  Graceful shutdown (systemd stop / Ctrl-C).                             */
