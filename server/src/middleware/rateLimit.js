@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { bearer, identifyToken } from '../lib/tokens.js';
 
 /**
@@ -37,41 +37,23 @@ const common = {
   legacyHeaders: false,
   // We intentionally key on identity or the (trust-proxy-normalised) req.ip.
   // Disable the library's key/IP heuristics that assume the default keying.
-  // (Only names known to express-rate-limit 7.x: an unknown name is logged as
-  // an ERR_ERL_UNKNOWN_VALIDATION error on every boot. When upgrading to 8.x
-  // add `keyGeneratorIpFallback: false` here — ipKey already buckets IPv6.)
+  // keyGeneratorIpFallback: every IP key goes through ipKeyGenerator (ipKey
+  // below), which the check cannot see through identityOrIpKey/seatKey.
   validate: {
     ip: false,
     trustProxy: false,
     xForwardedForHeader: false,
+    keyGeneratorIpFallback: false,
   },
 };
 
 /**
- * The /64 prefix of an IPv6 address, written out in full: "2001:db8::1" and
- * "2001:db8:0:0:ffff::2" are the same network. (Splitting the written form on
- * ":" took the whole of a compressed address as its prefix.)
+ * The client's IP bucket. IPv6 clients get their /64 (express-rate-limit's
+ * own ipKeyGenerator, which normalises however the address is written), so
+ * one host can't rotate through its prefix for fresh buckets.
  */
-export function ipv6Prefix64(ip) {
-  const addr = String(ip).split('%')[0];
-  const [head, tail] = addr.split('::');
-  const left = head ? head.split(':') : [];
-  const right = tail ? tail.split(':') : [];
-  const groups =
-    tail === undefined
-      ? left
-      : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
-  return groups
-    .slice(0, 4)
-    .map((g) => (parseInt(g, 16) || 0).toString(16))
-    .join(':');
-}
-
-/** IPv6 clients get a /64 bucket so one host can't rotate through its prefix. */
-function ipKey(req) {
-  const ip = req.ip || 'unknown';
-  if (ip.includes(':') && !ip.includes('.')) return `ip6:${ipv6Prefix64(ip)}`;
-  return `ip:${ip}`;
+export function ipKey(req) {
+  return `ip:${ipKeyGenerator(req.ip || 'unknown', 64)}`;
 }
 
 /** Verified identity when the bearer token checks out, else the client IP. */

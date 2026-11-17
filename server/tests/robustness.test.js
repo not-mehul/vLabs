@@ -329,12 +329,16 @@ test('library images have their own rate limit, apart from the API-wide one', as
 });
 
 test('IPv6 clients are bucketed by their /64 however the address is written', async () => {
-  const { ipv6Prefix64 } = await import('../src/middleware/rateLimit.js');
-  assert.equal(ipv6Prefix64('2001:db8::1'), '2001:db8:0:0');
-  assert.equal(ipv6Prefix64('2001:db8:0:0:ffff::2'), '2001:db8:0:0');
-  assert.equal(ipv6Prefix64('2001:0db8:0000:0000:1:2:3:4'), '2001:db8:0:0');
-  assert.equal(ipv6Prefix64('fe80::1%eth0'), 'fe80:0:0:0');
-  assert.equal(ipv6Prefix64('::1'), '0:0:0:0');
+  const { ipKey } = await import('../src/middleware/rateLimit.js');
+  const key = (ip) => ipKey({ ip });
+  const net = key('2001:db8::1');
+  assert.equal(key('2001:db8:0:0:ffff::2'), net);
+  assert.equal(key('2001:0db8:0000:0000:1:2:3:4'), net);
+  assert.notEqual(key('2001:db8:0:1::1'), net);
+  assert.notEqual(key('::1'), net);
+  // IPv4 addresses stay one bucket each.
+  assert.equal(key('192.0.2.7'), 'ip:192.0.2.7');
+  assert.notEqual(key('192.0.2.8'), key('192.0.2.7'));
 });
 
 /* ------------------------------------------------------------------------ */
