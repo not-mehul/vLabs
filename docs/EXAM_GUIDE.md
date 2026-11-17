@@ -15,21 +15,19 @@ Applies to vLabs **1.15.0**.
 
 ## 1. Creating an exam
 
-Exams, like labs, are written in **vLabs Template Studio**. In the portal,
-**Templates → New exam** (or opening an exam) edits it in the Studio, and
-**Save** stores a new version. The same Studio works offline as one file
-(**Templates → Offline Studio**, or `docs/vlabs_template_studio.html`): there,
-**New → New Exam** or **Examples → E. Network Fundamentals Quiz**, then
-**Export** a `.zip` package (exam + images), `.md` or `.json` and bring it in
-under **Templates → Import**, which sees that it is an exam, uploads the
-package's images and opens it, so you only need to press **Save**.
+Exams, like labs, are written in the portal's **template editor**:
+**Templates → New exam**, or open an exam, and **Save** (or Ctrl/⌘+S) stores
+a new version. **Import** reads a `.zip` package (exam + images), `.md` or
+`.json` (also from **Templates → Import**, which sees that a file is an exam
+and uploads a package's images), or the **sample exam**; **Export** writes
+the same three. (Before 1.20.0 this was vLabs Template Studio, also offered
+as an offline file; packages it exported import unchanged.)
 
-Both have a **Participant Preview** where you can answer the exam yourself,
-**Check my answers** (graded exactly as vLabs grades), **Show answer key**
-and **Progressive Gating** (sections open as vLabs opens them), a
-**Preview** beside each item showing it as seat 1 sees it, the
-**Lineage Matrix** (which variables and saved answers are used where), and a
-**Validation Audit** that ends with vLabs' own save check.
+Besides **Content**, the editor has **Variables** (per-seat formulas and
+their value for a chosen seat), **Preview** (the exam as a chosen seat and
+name sees it: answer it yourself, with each question's expected answer and
+points shown beneath it), **Audit** (vLabs' own save check, as you type)
+and **Images** (the library).
 
 The exam is a list of sections, each a list of **questions and steps**
 (§2). **Add:** under a section adds an
@@ -41,8 +39,8 @@ for a step write its instructions and, for a checklist, the items to tick.
 **Minutes** beside each section title sets the time allocated to that
 section (§4.1). **Add section** adds one before the submit step, which
 always stays last. **Import** and **Export** (a `.zip` package, `.md` or
-`.json`) read and write the format below; **Examples** loads a ready-made
-exam. A sample exam is also created on a fresh install.
+`.json`) read and write the format below; **Import → Sample exam** loads a
+ready-made exam. A sample exam is also created on a fresh install.
 
 Launch it from **Sessions** like a lab (exams are grouped under *Exams* in the
 template picker). The session takes a frozen copy, as labs do.
@@ -102,7 +100,7 @@ A short answer is checked one of two ways, exactly like a lab checkpoint
   participants may leave out: `XXXX.XXXX.XXXX` accepts both `ABCD.1234.EFGH`
   and `abcd1234efgh`. Write `\.` to make a separator required. A mask needs
   at least one wildcard. Any answer that fits is correct (up to 200
-  characters, as in labs); the Studio shows an example as you type.
+  characters, as in labs); the editor shows an example as you type.
 
 Either kind can have a **placeholder**, the grey example shown in the empty
 box (`e.g. ABCD.1234.EFGH`), and can **save the answer** as a variable for
@@ -122,7 +120,7 @@ resolved: they are written as is.)
   `{{ LAST_NAME }}`, `{{ FULL_NAME }}`.
 - **Variables**: per-seat formulas declared once for the exam, exactly as in
   a lab (`STORE = 100 + seat`, `SUBNET = '10.' + seat + '.0.0'`, with the
-  same helper functions). Add them under **Variables** in the Template Studio,
+  same helper functions). Add them under **Variables** in the template editor,
   or in the Markdown front matter.
 - **Saved answers**: a short-answer question can save the participant's
   answer as a variable (**Save the answer as a variable**, or
@@ -139,7 +137,7 @@ Accepted answers are resolved per seat before grading, so
 the monitor shows each participant the expected answer they were given.
 Unknown names are rejected when the exam is saved (*Unknown placeholder
 {{ XYZ }} in Section 1 · step 1*), as is a saved answer used too early. The
-Studio's participant preview takes a seat and name.
+editor's **Preview** takes a seat and name.
 
 ## 2c. The submit section
 
@@ -252,7 +250,7 @@ Check every part before you hand in. You cannot change your answers after.
   allocates N minutes to that section: whole minutes, 1–600, optional
   (§4.1).
 - `> optional: true` under a `#` section heading makes it an **optional**
-  section (§5): JSON `"optional": true`, the **Optional** box in the Studio.
+  section (§5): JSON `"optional": true`, the **Optional** box in the editor.
   It is left out of progress, but the time spent in it is counted and shown
   (labelled **Optional**) in the drawers, section statistics, total time and
   exports.
@@ -331,7 +329,7 @@ rewrite their `# [info]` sections as ordinary `#` sections.
 Section time works exactly as in labs (TEMPLATE_GUIDE.md §11.1):
 
 - Set the allocation with `> minutes: N` (Markdown), `"minutes": N` (JSON) or
-  **Minutes** beside the section title in the Studio.
+  **Minutes** beside the section title in the editor.
   Leave it empty for none. The submit section has no
   allocation.
 - The monitor compares each participant's time on their furthest section
@@ -479,10 +477,10 @@ From **Download** on the monitor:
 2. Render it for participants in `client/src/components/ExamQuestion.jsx`.
 3. Optionally give it a Markdown type name / alias in
    `shared/exam-format.js`.
-4. Add its answer fields to the Template Studio's exam builder
-   (`client/studio/src/exam-ui.js`). The Studio reads, writes and grades
-   through the shared modules, so nothing else needs mirroring; rebuild it
-   with `npm run build:studio` (client) to refresh the offline file.
+4. Add its answer fields to the template editor's exam builder
+   (`client/src/components/studio/ExamContent.jsx`). The editor reads,
+   writes and previews through the shared modules, so nothing else needs
+   mirroring.
 
 Storage, the participant API, manual marking and exports work off that
 interface unchanged.

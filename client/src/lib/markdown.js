@@ -1,7 +1,7 @@
 /**
  * Authored Markdown → sanitised HTML, the one renderer for participant pages,
- * the instructor portal and vLabs Template Studio (which bundles this file),
- * so a template previews in the Studio exactly as participants see it.
+ * the instructor portal and its template editor, so a template previews in
+ * the editor exactly as participants see it.
  */
 import DOMPurify from 'dompurify';
 import { markdownToHtml } from './markdown-html.js';
@@ -33,7 +33,7 @@ const SANITIZE_OPTIONS = {
   // and authored content should not be able to restyle the surrounding UI.
   FORBID_ATTR: ['style'],
   FORBID_TAGS: ['style', 'form', 'input', 'button'],
-  // No data-* attributes: the Studio wires its own events with them.
+  // No data-* attributes: authored content has no use for them.
   ALLOW_DATA_ATTR: false,
 };
 

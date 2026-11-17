@@ -10,15 +10,15 @@ downloadable materials), and deliver per-seat instructions live to classroom
 devices.
 
 Labs are organised into **sections** (each a page of steps) that participants
-move through one at a time. Labs and exams are written in **vLabs Template
-Studio**, which is the portal's template editor and also ships as one file
-that works offline (`docs/vlabs_template_studio.html`).
+move through one at a time. Labs and exams are written in the portal's
+**template editor** (content, variables, a per-seat preview, a validation
+audit and the image library; `.zip` / `.md` / `.json` import and export).
 **Exams** are a second template kind: sections of steps (informational
 text and checklists) and questions (multiple choice, select-all, true/false,
 short and long answers) in any mix, short answers checked by exact answers
 or a pattern like lab checkpoints, graded automatically or by hand, with
 answers never shown to participants ([docs/EXAM_GUIDE.md](docs/EXAM_GUIDE.md)).
-The UI matches the Template Studio — slate neutrals with an indigo accent,
+The UI uses slate neutrals with an indigo accent,
 Inter and JetBrains Mono, a clean geometric line-icon set — with **full light
 & dark modes**.
 
@@ -28,7 +28,7 @@ Inter and JetBrains Mono, a clean geometric line-icon set — with **full light
 | -------------------------------------------------------------- | --------------------------------------------------------------------- |
 | ![Participant lab, dark](docs/screenshots/participant-lab.png) | ![Participant lab, light](docs/screenshots/participant-lab-light.png) |
 
-| Instructor session monitor                               | Template editor (vLabs Template Studio)                  |
+| Instructor session monitor                               | Template editor                                          |
 | -------------------------------------------------------- | -------------------------------------------------------- |
 | ![Session monitor](docs/screenshots/session-monitor.png) | ![Template editor](docs/screenshots/template-editor.png) |
 
@@ -80,14 +80,14 @@ Participant registration (the default landing page) is in
 | **Dynamic templating** — one master template, `{{ PLACEHOLDERS }}` resolved per seat from sandboxed formulas                                                                                                                                                                                                              | `shared/templating.js`                                                                               |
 | **Sectioned manuals** — desk vs computer cards, hints, step solutions, checkpoints gating the next section                                                                                                                                                                                                                | `shared/templating.js`, `client/src/pages/Lab.jsx`, `components/StepCard.jsx`                        |
 | **Frozen-at-launch sessions** — a running class never changes under participants; instructor pushes updates explicitly                                                                                                                                                                                                    | `server/src/lib/sessionLifecycle.js`, `routes/sessions.js`                                           |
-| **Template authoring** — vLabs Template Studio is the template editor (labs and exams), with the same Studio as one offline file; `.zip` with images, `.md`, `.json` import/export, live per-seat preview, variable map, immutable change history with revert                                                             | `client/studio/`, `client/src/pages/TemplateEditor.jsx`, `shared/`                                   |
+| **Template authoring** — the portal's template editor (labs and exams): `.zip` with images, `.md`, `.json` import/export, live per-seat preview, variables with per-seat values, validation audit, undo/redo, immutable change history with revert                                                                        | `client/src/components/studio/`, `pages/TemplateEditor.jsx`, `shared/`                               |
 | **Examination mode** — exam templates (sections mixing informational / checklist steps and single / multiple / true-false / short / long questions; short answers by exact match or pattern), autosave + submit lock, answers never sent to participants, automatic + manual grading, grade-by-question, CSV/JSON exports | `shared/exam-schema.js`, `routes/exam.js`, `lib/examGrading.js`, `pages/Exam.jsx`, `ExamMonitor.jsx` |
 | **Archive instead of delete** — templates archive by default; permanent deletion keeps session analytics and history                                                                                                                                                                                                      | `server/src/routes/templates.js`                                                                     |
 | **IP protection** — content is JSON to the DOM only, `no-store`, no file endpoints, print-hidden                                                                                                                                                                                                                          | `server/src/routes/participant.js`, `client/src/styles.css` (print rules)                            |
 | **Session gating & kill-switch** — every participant request re-validates the live session                                                                                                                                                                                                                                | `server/src/middleware/auth.js`                                                                      |
 | **Rate limiting & anti-scraping** — identity-keyed limiters, failed-join brute-force cap, progressive delivery                                                                                                                                                                                                            | `server/src/middleware/rateLimit.js`                                                                 |
 | **Live analytics** — "where everyone is" section flow, per-seat section/progress/time/status, click-through detail with answers, wrong attempts, hints and time per section; CSV/JSON exports carry all of it                                                                                                             | `server/src/routes/sessions.js`, `client/src/pages/SessionMonitor.jsx`                               |
-| **Image library** — upload PNG/JPEG/GIF/WebP once, reference by file name from any template (`![alt](rack.png)`), served offline-safe under random ids                                                                                                                                                                    | `server/src/lib/images.js`, `routes/images.js`, Studio → Image Library                               |
+| **Image library** — upload PNG/JPEG/GIF/WebP once, reference by file name from any template (`![alt](rack.png)`), served offline-safe under random ids                                                                                                                                                                    | `server/src/lib/images.js`, `routes/images.js`, editor → Images                                      |
 | **Instructor accounts** — add instructors in the portal (**Admin**) or with the Pi's `vlabs-cli.sh`; only the admin account (the bootstrap `instructor`) resets or removes them; password change with revocation of older tokens                                                                                          | `server/src/routes/auth.js`, `client/src/pages/Admin.jsx`, `components/admin/`                       |
 
 ## Architecture
@@ -192,7 +192,7 @@ Try it end-to-end:
    section; **End session** to revoke access instantly.
 5. Edit the template while the session is running: nothing changes for
    participants until you click **Push latest version** on the monitor.
-6. In **Templates**, open a template in the Studio, import a `.zip`, `.md`
+6. In **Templates**, open a template in the editor, import a `.zip`, `.md`
    or `.json`, duplicate or archive a template, and toggle **light / dark
    mode** from the ☾/☀ control on any screen.
 
@@ -254,7 +254,7 @@ Placeholders are written `{{ NAME }}` in section titles, step titles, bodies,
 hints, solutions and checkpoint prompts/answers. `{{ SEAT_ID }}` is always
 available. **Saving a template that references an undeclared placeholder is
 refused** with the exact location (`Unknown placeholder {{ HOST_IPP }} in
-Section 2 · step 2 checkpoint answer`), and the Studio flags it live while you
+Section 2 · step 2 checkpoint answer`), and the editor flags it live while you
 type — a typo in a checkpoint answer used to silently produce an unpassable
 checkpoint.
 
@@ -267,7 +267,7 @@ checkpoint.
 | `info`     | Read (neutral, dashed) | body only                   | context, background, safety notes — nothing to do |
 
 Info steps never block progress and are stripped of any hint/solution/
-checkpoint on save, so switching a step's type in the Studio is always safe.
+checkpoint on save, so switching a step's type in the editor is always safe.
 
 ### Progressive disclosure & checkpoints
 
@@ -363,17 +363,21 @@ out.
 
 ### Template import / export
 
-Labs and exams are written in **vLabs Template Studio**. Opening a template
-under **Templates** (or **New lab**, **New exam**) edits it in the Studio
-inside the portal: **Save** stores a new version, the image library is the
-portal's, and **History** lists every version with revert. The same Studio
-ships as one file that works offline (**Templates → Offline Studio**, or
-`docs/vlabs_template_studio.html`): write there, export its **`.zip`
-package** (`template.json` + `images/`), and **Templates → Import** uploads
-the images and opens the template in one step; `.md` and `.json` work too.
-Both are built from one codebase, `client/studio/` (see its README), on the
-same rules vLabs saves with (`shared/`), so a template that passes the
-Studio's Validation Audit is one vLabs accepts.
+Labs and exams are written in the portal's **template editor**
+(`pages/TemplateEditor.jsx`, `components/studio/`). Opening a template under
+**Templates** (or **New lab**, **New exam**) edits it: **Content**,
+**Variables** (each formula's value for a chosen seat), **Preview** (the
+manual or exam as that seat sees it, with checkpoints and grading working),
+**Audit** (the server's own validators, as you type) and **Images** (the
+shared library). **Save** (Ctrl/⌘+S) stores a new version; a save over a
+colleague's newer one is refused and offers to load theirs or save over it;
+**History** lists every version with revert; leaving with unsaved changes
+asks first; **Undo/Redo** cover every edit. **Import** reads a **`.zip`
+package** (`template.json` + `images/`, uploaded to the library), `.md` or
+`.json`, or a sample; **Export** writes the same three. Every rule comes
+from `shared/`, so a template the Audit passes is one vLabs accepts. (Until
+1.20.0 the editor was vLabs Template Studio in a frame, also offered as an
+offline file; its packages import unchanged.)
 Exams have their own format ([docs/EXAM_GUIDE.md](docs/EXAM_GUIDE.md)).
 **[docs/TEMPLATE_GUIDE.md](docs/TEMPLATE_GUIDE.md) is the complete authoring
 reference** — model, Markdown syntax, every validation rule, the formula and
@@ -381,7 +385,7 @@ mask languages, delivery/gating behaviour, and four ready-to-import example
 templates for different kinds of courses.
 
 - **Export** as **JSON** (canonical form) or **Markdown** (human-friendly).
-- **Import** a Studio `.zip`, `.json` or `.md` file to create a lab or replace
+- **Import** a `.zip`, `.json` or `.md` file to create a lab or replace
   its content (review, then Save).
 - The Markdown convention (documented in `shared/template-format.js`)
   uses frontmatter for `title`/`description`/`variables`, `#` for sections,
@@ -401,10 +405,9 @@ templates for different kinds of courses.
 A `ThemeContext` provides **light and dark modes** built on CSS custom
 properties toggled on `<html data-theme>`. The initial theme follows the OS
 `prefers-color-scheme`; the user's manual choice is persisted to `localStorage`
-and a toggle is available on every screen. Colours and type match **vLabs
-Template Studio**: slate neutrals on `#f8fafc` with an indigo accent (`#4f46e5`;
-primary actions are slate-900 in light mode and indigo in dark), the Studio's
-near-black surface scale in dark mode (`#08090c` → `#181a20`), and the
+and a toggle is available on every screen. Colours and type: slate neutrals
+on `#f8fafc` with an indigo accent (`#4f46e5`; primary actions are slate-900
+in light mode and indigo in dark), a near-black surface scale in dark mode (`#08090c` → `#181a20`), and the
 self-hosted **Inter** and **JetBrains Mono** typefaces (CSP-safe, no external
 requests), plus an original set of geometric line icons
 (`components/Icon.jsx`). All colours are CSS custom properties at the top of
@@ -641,7 +644,7 @@ start-up.
 ```bash
 npm test                # from the repo root: server + client suites
 cd server && npm test   # unit + HTTP integration tests (node:test, no extra deps)
-cd client && npm test     # format + Studio unit tests (node:test)
+cd client && npm test   # format, editor, autosave and zip unit tests (node:test)
 npm run lint            # ESLint across server, client and shared
 npm run format          # Prettier write (repo root); format:check runs in CI
 ```
@@ -679,9 +682,14 @@ Suites, all under Node's built-in test runner:
   lossless Markdown/JSON round-trips for labs and exams, code fences,
   multi-line hints, escapes, alternatives and the bundled samples.
 - **`client/tests/format.test.js`** — CSV exports (formula neutralising).
-- **`client/tests/studio.test.js`** — the Template Studio's CSP-safe handler
-  interpreter, every handler the Studio writes, and that it runs on the
-  shared modules (no `eval`, no copy of the rules).
+- **`client/tests/editorState.test.js`**, **`editorParity.test.js`** — the
+  template editor's state (load, edit with undo/redo, validate, save,
+  conflict, revert, import/export) and that it runs on the shared modules
+  (no `eval`, no copy of the rules, no frame or message bridge).
+- **`client/tests/answerSaver.test.js`**, **`zip.test.js`**,
+  **`safePath.test.js`**, **`markdownSnapshot.test.js`** — exam autosave
+  (debounce, one request in flight, offline queue), `.zip` package limits,
+  the redirect guard, and Markdown rendering pinned across `marked` upgrades.
 
 `.github/workflows/ci.yml` runs lint + format check, both test suites with
 `npm audit`, a client production build, and a bare-metal production smoke test
@@ -758,9 +766,9 @@ vLabs/
 ├── DEPLOYMENT.md            # Pi runbook + later hosted deployment
 ├── CHANGES.md               # change log, with upgrade notes per release
 ├── docs/                    # authoring guides, production readiness,
-│                            # screenshots, offline Template Studio (one file)
+│                            # screenshots
 ├── .github/                 # CI workflow + Dependabot
-├── shared/                  # used by the server, the portal and the Studio
+├── shared/                  # used by the server and the portal (editor included)
 │   ├── template-schema.js   # canonical lab shape, limits, masks, placeholder checks
 │   ├── templating.js        # formulas, placeholders, answers (per-seat rendering)
 │   ├── template-format.js   # lab Markdown/JSON
@@ -781,12 +789,12 @@ vLabs/
 │   │                        # images, server
 │   └── tests/               # unit tests + HTTP integration tests
 └── client/                  # React + Vite SPA
-    ├── tests/               # format + Studio unit tests (node:test)
-    ├── studio/              # vLabs Template Studio: sources + build (in-app and offline)
+    ├── tests/               # format, editor, autosave, zip unit tests (node:test)
     └── src/
         ├── pages/           # Join (default), Lab, Exam, Dashboard, Templates,
         │                    # TemplateEditor, SessionMonitor, InstructorLogin, Admin
-        ├── components/      # lab and exam views, monitors, drawers, admin/, editor/
+        ├── components/      # lab and exam views, monitors, drawers, admin/, editor/,
+        │                    # studio/ (the template editor's views and state)
         ├── hooks/           # instructor API helper, countdown
         ├── context/         # AuthContext, ThemeContext (light/dark)
         ├── lib/             # markdown, format (CSV), files, datetime, rowLink

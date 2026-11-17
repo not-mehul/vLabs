@@ -3,11 +3,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import Icon from './Icon.jsx';
 
-/**
- * Chrome for the instructor portal: top nav + account + logout. `fill` gives
- * the page the whole remaining viewport (the template editor's Studio frame).
- */
-export default function PortalShell({ children, fill = false }) {
+/** Chrome for the instructor portal: top nav + account + logout. */
+export default function PortalShell({ children }) {
   const { logout, instructor } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -20,7 +17,7 @@ export default function PortalShell({ children, fill = false }) {
   const onAdminPage = location.pathname === '/instructor/admin';
 
   return (
-    <div className={`portal${fill ? ' portal--fill' : ''}`}>
+    <div className="portal">
       <a className="skip-link" href="#portal-main">
         Skip to content
       </a>
@@ -67,7 +64,7 @@ export default function PortalShell({ children, fill = false }) {
           </Link>
         </div>
       )}
-      <main id="portal-main" className={`portal__main${fill ? ' portal__main--fill' : ''}`}>
+      <main id="portal-main" className="portal__main">
         {children}
       </main>
     </div>
