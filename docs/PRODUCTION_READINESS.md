@@ -112,9 +112,9 @@ None of these block a LAN classroom deployment. Ordered by priority.
 
 ### Known limitations (design trade-offs)
 
-5. **One admin, everyone else equal.** Any signed-in instructor can add
-   accounts and edit any template (templates are a shared workspace); only
-   the admin account resets or removes accounts. Fine for a small trusted
+5. **One admin, everyone else equal.** Any signed-in instructor can edit
+   any template (templates are a shared workspace); only the admin account
+   adds, resets or removes accounts. Fine for a small trusted
    team; finer roles are listed in DEPLOYMENT §2.5.
 6. **Lab seats resume by name only** (documented trade-off; exam seats are
    device-bound). Someone could open a classmate's lab seat by typing their

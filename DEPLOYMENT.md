@@ -169,11 +169,10 @@ matters to you.
 1. Open the address on your laptop → _Instructor sign in_ → `instructor` +
    the password printed by the installer (also in `/etc/vlabs/vlabs.env`).
 2. **Admin → Your password** (the banner nags until you do).
-3. Extra instructors: **Admin → Add an instructor** in the portal. Anyone
-   signed in can add an account, but only the **admin** account (the
-   bootstrap `instructor`, stored as such in the database; `instructors
-   list` marks it) can reset another instructor's password or remove an
-   account. Changing `SEED_INSTRUCTOR_USERNAME` later does not move the role.
+3. Extra instructors: **Admin → Add an instructor** in the portal. Only
+   the **admin** account (the bootstrap `instructor`, stored as such in the
+   database; `instructors list` marks it) can add an account, reset another
+   instructor's password or remove an account. Changing `SEED_INSTRUCTOR_USERNAME` later does not move the role.
    CLI fallback
    (e.g. if everyone is locked out):
    ```bash

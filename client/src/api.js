@@ -156,7 +156,7 @@ export const api = {
   /* ---------------------------- Instructor accounts ------------------------ */
 
   listInstructors: (token) => request('/auth/instructors', { token }),
-  /** Create an instructor (signed in; Admin → Add an instructor). */
+  /** Create an instructor (admin only; Admin → Add an instructor). */
   createInstructor: (token, { username, password }) =>
     request('/auth/instructors', {
       method: 'POST',

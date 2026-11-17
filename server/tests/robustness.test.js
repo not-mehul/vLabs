@@ -271,9 +271,18 @@ test('the admin is stored: a newly configured seed name does not move the role',
     });
     assert.equal(bob.status, 201);
     const bobToken = (await login('bob', 'bob-password-123')).token;
-    const made = await call('/api/auth/instructors', {
+    // Bob (not the admin) cannot create the account at all since 1.20.0…
+    const refused = await call('/api/auth/instructors', {
       method: 'POST',
       token: bobToken,
+      body: { username: 'newadmin', password: 'newadmin-pass-123' },
+    });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.data.code, 'ADMIN_ONLY');
+    // …and when the admin creates it, the configured name still grants nothing.
+    const made = await call('/api/auth/instructors', {
+      method: 'POST',
+      token,
       body: { username: 'newadmin', password: 'newadmin-pass-123' },
     });
     assert.equal(made.status, 201);

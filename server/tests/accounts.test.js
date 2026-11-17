@@ -95,7 +95,7 @@ test('the bootstrap account is asked to change its password until it does', asyn
   ro.close();
 });
 
-test('creating an instructor needs a signed-in instructor (credentials in the body are not enough)', async () => {
+test('creating an instructor needs the signed-in admin (credentials in the body are not enough)', async () => {
   const anon = await call('/api/auth/instructors', { method: 'POST', body: { username: 'alice' } });
   assert.equal(anon.status, 401);
 
@@ -171,6 +171,16 @@ test('listing, resetting and removing instructors', async () => {
   assert.equal(aliceLogin.status, 200);
   const aliceToken = aliceLogin.data.token;
 
+  // Only the admin adds accounts: a non-admin gets 403 ADMIN_ONLY and nothing is created.
+  const notAdminCreate = await call('/api/auth/instructors', {
+    method: 'POST',
+    token: aliceToken,
+    body: { username: 'mallory', password: 'mallorys password' },
+  });
+  assert.equal(notAdminCreate.status, 403);
+  assert.equal(notAdminCreate.data.code, 'ADMIN_ONLY');
+  assert.equal((await login('mallory', 'mallorys password')).status, 401);
+
   const self = await call(
     `/api/auth/instructors/${list.data.find((i) => i.is_me).id}/reset-password`,
     {
@@ -235,6 +245,19 @@ test('listing, resetting and removing instructors', async () => {
     (await call(`/api/auth/instructors/${me.id}`, { method: 'DELETE', token })).status,
     400,
   );
+});
+
+test('the command-line tool still creates accounts (no admin sign-in involved)', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const out = spawnSync(
+    process.execPath,
+    ['scripts/instructors.js', 'create', 'carol', 'carols own password'],
+    { cwd: serverDir, encoding: 'utf8', env: { ...process.env, LOG_LEVEL: 'silent' } },
+  );
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal((await login('carol', 'carols own password')).status, 200);
 });
 
 test('every instructor can open any session read-only; only its owner can change it', async () => {
