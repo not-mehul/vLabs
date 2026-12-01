@@ -119,7 +119,7 @@ Participant registration (the default landing page) is in
 
 | Layer    | Choice                                                            | Why                                                                                    |
 | -------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Backend  | Node 22, Express 4                                                | Small, well understood, runs anywhere Node does (a Pi included)                        |
+| Backend  | Node 22, Express 5                                                | Small, well understood, runs anywhere Node does (a Pi included)                        |
 | Database | SQLite via `better-sqlite3` (WAL)                                 | Single-box deployment; zero ops; synchronous API keeps handlers simple                 |
 | Auth     | `jsonwebtoken` (HS256, separate secrets per audience), `bcryptjs` | Stateless tokens + live-session re-validation = instant revocation without a blocklist |
 | Security | `helmet` (strict CSP), `express-rate-limit`, `cors`               | Spec's IP protection and anti-scraping requirements                                    |
@@ -130,7 +130,7 @@ Participant registration (the default landing page) is in
 
 ## Quick start (local dev on a Mac)
 
-Requires **Node 22+** (`brew install node@22` or nvm). Everything runs on
+Requires **Node 22.12+** (`brew install node@22` or nvm). Everything runs on
 loopback; nothing is reachable from your Wi-Fi.
 
 ```bash
@@ -423,7 +423,7 @@ requests), plus an original set of geometric line icons
 | **Anti-scraping / rate limiting** | Layered `express-rate-limit`. Authenticated limits are keyed on the **verified identity inside the token** (participant/instructor id), not the raw header — so a classroom behind one NAT is not throttled as one client, garbage tokens cannot mint fresh buckets, and re-joining cannot reset a seat's checkpoint-guessing or content limits. Anonymous joins are capped per IP on _failed_ attempts (code enumeration) and, more generously, on total attempts (token-minting floods). |
 | **Formula sandbox**               | Instructor formulas run in a purpose-built evaluator with a fixed function whitelist, no property access, and length/depth caps.                                                                                                                                                                                                                                                                                                                                                           |
 | **Authored content**              | Templates are validated and size-capped server-side; Markdown is rendered through `marked` and sanitised with DOMPurify (inline `style` and form elements stripped; images only from the app's own library or `data:` URIs; links open in a new tab with `rel=noopener`).                                                                                                                                                                                                                  |
-| **Transport & headers**           | Designed to run behind mandatory HTTPS/TLS (reverse proxy). Strict `helmet` CSP with **no `unsafe-inline`**, `frame-ancestors 'none'` (nothing frames vLabs), `no-referrer`, `noindex`. `TRUST_PROXY` must match the topology.                                                                                                                                                                                                                                                |
+| **Transport & headers**           | Designed to run behind mandatory HTTPS/TLS (reverse proxy). Strict `helmet` CSP with **no `unsafe-inline`**, `frame-ancestors 'none'` (nothing frames vLabs), `no-referrer`, `noindex`. `TRUST_PROXY` must match the topology.                                                                                                                                                                                                                                                             |
 | **Credentials**                   | Instructor passwords hashed with bcrypt (constant-time compare with a dummy hash for unknown users); separate HS256 secrets per token audience; instructor tokens carry a `token_version` so **changing the password revokes every older token**.                                                                                                                                                                                                                                          |
 | **Fail-fast configuration**       | In production the server refuses to start with weak/placeholder JWT secrets, identical secrets, or when it would create the bootstrap instructor with the default password.                                                                                                                                                                                                                                                                                                                |
 | **Operational**                   | Structured request/audit logging (no bodies or tokens), DB-backed health check, graceful shutdown that closes SQLite cleanly.                                                                                                                                                                                                                                                                                                                                                              |
@@ -436,7 +436,7 @@ devices and keep room codes private.
 ## Data model
 
 SQLite tables (`server/src/db/index.js`), migrated with `PRAGMA user_version`
-(current version **13**; each migration is listed in [CHANGES.md](CHANGES.md)
+(current version **15**; each migration is listed in [CHANGES.md](CHANGES.md)
 with the release that added it):
 
 - **`instructors`** — `id`, `username`, `password_hash`, `token_version`
@@ -467,10 +467,12 @@ with the release that added it):
   capped at 200), `section_times` (JSON seconds per section for closed
   visits), `hints_taken`, `revealed_solutions`, `completed_at` (set by the
   server when every section is cleared; the clock stops), `finished_at`
-  (pressed Finish), `section_entered_at`, `joined_at`, `last_seen_at`. Exams
-  add `answers`, `grades` (marks, part marks and comments), `submitted_at`,
-  `auto_submitted`, `resume_hash` (device binding) and `token_version`
-  (bumped when the seat is released). Unique on `(session_id, seat_number)`
+  (pressed Finish), `section_entered_at`, `joined_at`, `last_seen_at`,
+  `name_log` (JSON name corrections `[{ from, to, by, at }]`). Exams
+  add `answers`, `answer_meta` (per key, the last accepted autosave's
+  `{ seq, at, device }`), `grades` (marks, part marks and comments),
+  `submitted_at`, `auto_submitted`, `resume_hash` (device binding) and
+  `token_version` (bumped when the seat is released). Unique on `(session_id, seat_number)`
   and `(session_id, name_key)`.
 - **`exam_answer_events`** — answer history (`participant_id`,
   `question_key`, `response`, `at`): a row when an answer changed and its
@@ -757,7 +759,8 @@ Per the spec's deployment section:
 ```
 vLabs/
 ├── package.json             # root scripts: setup, dev, build, start, test, lint, format
-├── scripts/                 # dev.js (`npm run dev`: API + Vite), lint-studio.js
+├── scripts/                 # dev.js (`npm run dev`: API + Vite)
+├── load/                    # k6 load tests (join storm, exam autosave) + README
 ├── .env.example             # dev config; the Pi uses /etc/vlabs/vlabs.env
 ├── deploy/pi/               # Raspberry Pi: install.sh, update.sh, uninstall.sh,
 │                            # backup.sh, vlabs-cli.sh, export-root-cert.sh,
@@ -776,7 +779,8 @@ vLabs/
 │   ├── lab-progress.js      # optional sections, what counts towards progress
 │   └── validate-template.js, validate-exam.js   # what a save must pass
 ├── server/                  # Express + SQLite API
-│   ├── scripts/             # instructors.js, backup.js (run via vlabs-cli.sh on the Pi)
+│   ├── scripts/             # instructors.js, backup.js (run via vlabs-cli.sh on the Pi),
+│   │                        # fsync-bench.mjs (storage speed, load/README.md)
 │   ├── src/
 │   │   ├── app.js           # express app (helmet, cors, logging, static SPA)
 │   │   ├── index.js         # entrypoint: prod guards, sweeps, graceful shutdown

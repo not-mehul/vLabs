@@ -116,7 +116,9 @@ sudo /opt/vlabs/deploy/pi/install.sh
 The script asks for the hostname (`vlabs` → `https://vlabs.local`), optional
 extra names/IPs for the certificate, and whether to rename the Pi. It then:
 
-1. installs Node 22 (NodeSource), Caddy (official apt repo), Avahi and sqlite3;
+1. installs Node 22 (22.12 or later, from NodeSource), Caddy (official apt
+   repo), Avahi and sqlite3, and makes vLabs wait (at most 90 s) for network
+   time at boot (`systemd-time-wait-sync`);
 2. creates the `vlabs` system user, `/var/lib/vlabs` (data), `/srv/vlabs-public`
    (root certificate download), `/etc/vlabs/vlabs.env` with **generated**
    secrets and a generated first-login password (printed once, kept in the
@@ -276,7 +278,7 @@ afterwards with the two commands from §1.3.
 | "This name is already taking the exam on another device"                       | Exam seats are device-bound → monitor → student → **Move to another device**, then rejoin                                                                                                                  |
 | Phones can't reach the Pi but the laptop can                                   | Guest Wi-Fi client isolation → same VLAN, or the Pi hotspot                                                                                                                                                |
 | Countdown says "expired" immediately / wrong by hours; or cert "not yet valid" | Pi clock wrong (no NTP) → `timedatectl`, fix NTP or add an RTC                                                                                                                                             |
-| "Too many failed attempts to join this session" for the whole class            | Failures to one room count per network + room (20 / 5 min); the monitor's failed-joins banner lists them. Press **Reset join limits** there. Wrong codes never block the right one (since 1.20.0).          |
+| "Too many failed attempts to join this session" for the whole class            | Failures to one room count per network + room (20 / 5 min); the monitor's failed-joins banner lists them. Press **Reset join limits** there. Wrong codes never block the right one (since 1.20.0).         |
 | `systemctl status vlabs` restarts in a loop with FATAL about secrets/password  | `/etc/vlabs/vlabs.env` edited with a short/placeholder secret → generate real ones (`openssl rand -hex 32`)                                                                                                |
 | 502 from Caddy                                                                 | Node not up → `journalctl -u vlabs -n 50`; `curl http://127.0.0.1:4000/api/health`                                                                                                                         |
 | `update.sh` says "not a fast-forward"                                          | Local edits on the Pi → `git stash` or commit them, re-run                                                                                                                                                 |
