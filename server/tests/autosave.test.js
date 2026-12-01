@@ -80,17 +80,28 @@ test('DB_SYNCHRONOUS chooses FULL (default) or NORMAL; anything else falls back 
       [
         '--input-type=module',
         '-e',
-        "const { default: db } = await import('./src/db/index.js'); console.log(db.pragma('synchronous', { simple: true }));",
+        "const { default: db } = await import('./src/db/index.js'); console.log(`SYNC=${db.pragma('synchronous', { simple: true })}`);",
       ],
       {
         cwd: serverDir,
         encoding: 'utf8',
-        env: { ...process.env, DB_PATH: file, LOG_LEVEL: 'silent', DB_SYNCHRONOUS: value },
+        // Not a test-runner child: NODE_TEST_CONTEXT (set by node --test)
+        // would make the child report through the runner, not plain stdout.
+        env: {
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT'),
+          ),
+          DB_PATH: file,
+          LOG_LEVEL: 'silent',
+          DB_SYNCHRONOUS: value,
+        },
       },
     );
     for (const s of ['', '-wal', '-shm']) fs.rmSync(file + s, { force: true });
     assert.equal(r.status, 0, r.stderr);
-    return Number(r.stdout.trim().split('\n').pop());
+    const m = /SYNC=(\d+)/.exec(r.stdout);
+    assert.ok(m, `no SYNC= line in stdout: ${JSON.stringify(r.stdout)} stderr: ${r.stderr}`);
+    return Number(m[1]);
   };
   assert.equal(run(''), 2);
   assert.equal(run('normal'), 1);
