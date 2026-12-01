@@ -74,6 +74,9 @@ test('a schema-12 (1.18.1) database migrates to the latest schema intact', async
 });
 
 test('the upgraded database works: sign in, monitors, an exam seat saves', async () => {
+  // The fixture's sessions were live when it was written; keep them live now.
+  const later = new Date(Date.now() + 3600_000).toISOString();
+  db.prepare('UPDATE sessions SET expires_at = ?, is_active = 1, ended_at = NULL').run(later);
   const sessions = await h.call('/api/sessions', { token: h.token });
   assert.equal(sessions.status, 200);
   assert.equal(sessions.data.length, 2);
