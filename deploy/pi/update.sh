@@ -58,6 +58,15 @@ fi
 echo "  $(git log --oneline "$before".."$after" | wc -l) new commit(s): ${before:0:7} → ${after:0:7}"
 
 bold "3/5  Install + build"
+# Vite 8 (the client build, since 1.20.0) needs Node 22.12 or later; an
+# install from an earlier release may have an older Node 22.
+if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'; then
+  echo "  Node $(node -v) is older than 22.12 — upgrading from NodeSource"
+  [[ -f /etc/apt/sources.list.d/nodesource.list || -f /etc/apt/sources.list.d/nodesource.sources ]] \
+    || curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
+  apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null
+  echo "  node $(node -v)"
+fi
 as_admin "(cd server && npm ci --omit=dev --no-audit --no-fund)"
 as_admin "(cd client && npm ci --no-audit --no-fund && npm run build)"
 chmod -R o+rX "$REPO_DIR"
@@ -71,7 +80,12 @@ install -m 0644 deploy/pi/vlabs-backup.timer /etc/systemd/system/vlabs-backup.ti
 install -m 0644 deploy/pi/vlabs-caddy-refresh.service /etc/systemd/system/vlabs-caddy-refresh.service
 sed -i "s|/opt/vlabs|$REPO_DIR|g" /etc/systemd/system/vlabs.service /etc/systemd/system/vlabs-backup.service \
   /etc/systemd/system/vlabs-caddy-refresh.service
+# Wait (at most 90 s) for NTP before starting vLabs: see time-wait-sync-timeout.conf.
+install -d /etc/systemd/system/systemd-time-wait-sync.service.d
+install -m 0644 "$REPO_DIR/deploy/pi/time-wait-sync-timeout.conf" \
+  /etc/systemd/system/systemd-time-wait-sync.service.d/vlabs-timeout.conf
 systemctl daemon-reload
+systemctl enable systemd-time-wait-sync.service >/dev/null 2>&1 || true
 systemctl enable vlabs-caddy-refresh.service >/dev/null 2>&1 || true
 # Long-running since 1.8.0 (follows network changes); restart picks up a new version.
 systemctl restart vlabs-caddy-refresh.service 2>/dev/null || true

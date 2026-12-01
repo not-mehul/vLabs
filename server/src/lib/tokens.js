@@ -101,7 +101,7 @@ export function identifyToken(token) {
   if (!token) return null;
   // Peek at the unverified role claim only to pick which secret to try first;
   // the signature is always verified before anything is trusted.
-  let role = null;
+  let role;
   try {
     role = jwt.decode(token)?.role ?? null;
   } catch {

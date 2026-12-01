@@ -57,7 +57,7 @@ export default function SectionFlow({ data, onSelect, doneLabel = 'Complete' }) 
                   <span className="flow__title" title={s.title}>
                     {s.title}
                   </span>
-                  {s.optional && <span className="tag tag--optional">optional</span>}
+                  {s.optional && <span className="tag tag--optional">Optional</span>}
                 </span>
                 <span className="flow__num">
                   {s.seats_here}

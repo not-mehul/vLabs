@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contentRemap, remapParticipant, remapEventKey } from '../src/lib/contentRemap.js';
+import {
+  contentRemap,
+  idOverlap,
+  remapParticipant,
+  remapEventKey,
+} from '../src/lib/contentRemap.js';
 
 const step = (id, cp = true) => ({
   id,
@@ -122,4 +127,22 @@ test('exam: answers, marks and checklist ticks follow their items', () => {
   const removed = contentRemap(before, [{ ...after[0], items: [q('q2')] }, after[1]], 'exam');
   assert.equal(remapEventKey(removed, '0.0', 3), '0.0@v3');
   assert.equal(remapEventKey(removed, '0.0@v3', 4), '0.0@v3');
+});
+
+test('idOverlap counts the session ids the new content keeps', () => {
+  const before = lab([
+    ['sA', [step('a1'), step('a2')]],
+    ['sB', [step('b1')]],
+  ]);
+  assert.deepEqual(idOverlap(before, before, 'lab'), { matched: 5, total: 5, ratio: 1 });
+  const half = lab([
+    ['sA', [step('a1'), step('n2')]],
+    ['sN', [step('n3')]],
+  ]);
+  assert.deepEqual(idOverlap(before, half, 'lab'), { matched: 2, total: 5, ratio: 0.4 });
+  const none = lab([['x1', [step('x2')]]]);
+  assert.equal(idOverlap(before, none, 'lab').ratio, 0);
+  // A session without ids (saved before ids existed) has nothing to lose.
+  const legacy = [{ title: 'Old', steps: [{ type: 'desk', title: 't', body: 'b' }] }];
+  assert.deepEqual(idOverlap(legacy, before, 'lab'), { matched: 0, total: 0, ratio: 1 });
 });

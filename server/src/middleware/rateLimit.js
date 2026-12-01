@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { bearer, identifyToken } from '../lib/tokens.js';
 
 /**
@@ -17,61 +17,40 @@ import { bearer, identifyToken } from '../lib/tokens.js';
  * closed by keying on the identity inside a signature-checked token.
  *
  * - apiLimiter:        broad ceiling on the whole API, per identity else per IP.
- * - joinFailLimiter:   per-IP ceiling on room-code guessing; only FAILED joins
- *                      count, so a class registering with the real code is
- *                      never throttled while code enumeration still is.
- * - joinFloodLimiter:  per-IP ceiling on ALL joins (successful included) so
- *                      token minting can't be used as a flood vector. Generous
- *                      enough for a 100-seat class behind one NAT.
+ * - join limiters:     see joinLimits.js (per IP + room code, per IP for
+ *                      unknown codes, and a flood ceiling).
  * - loginLimiter:      per-IP, failed instructor logins only.
  * - checkpointLimiter: per-seat throttle on unlock-string guessing.
  * - contentLimiter:    per-seat cap on rendered-content pulls / status polls.
  * - actionLimiter:     per-seat cap on hint / progress / solution / finish.
+ * - answerLimiter:     per-seat cap on exam autosaves (300/min).
  *
  * The per-seat limiters MUST be mounted after requireParticipant (they key on
  * req.participant.id).
  */
 
-const common = {
+export const limiterDefaults = {
   standardHeaders: true,
   legacyHeaders: false,
   // We intentionally key on identity or the (trust-proxy-normalised) req.ip.
   // Disable the library's key/IP heuristics that assume the default keying.
-  // (Only names known to express-rate-limit 7.x: an unknown name is logged as
-  // an ERR_ERL_UNKNOWN_VALIDATION error on every boot. When upgrading to 8.x
-  // add `keyGeneratorIpFallback: false` here — ipKey already buckets IPv6.)
+  // keyGeneratorIpFallback: every IP key goes through ipKeyGenerator (ipKey
+  // below), which the check cannot see through identityOrIpKey/seatKey.
   validate: {
     ip: false,
     trustProxy: false,
     xForwardedForHeader: false,
+    keyGeneratorIpFallback: false,
   },
 };
 
 /**
- * The /64 prefix of an IPv6 address, written out in full: "2001:db8::1" and
- * "2001:db8:0:0:ffff::2" are the same network. (Splitting the written form on
- * ":" took the whole of a compressed address as its prefix.)
+ * The client's IP bucket. IPv6 clients get their /64 (express-rate-limit's
+ * own ipKeyGenerator, which normalises however the address is written), so
+ * one host can't rotate through its prefix for fresh buckets.
  */
-export function ipv6Prefix64(ip) {
-  const addr = String(ip).split('%')[0];
-  const [head, tail] = addr.split('::');
-  const left = head ? head.split(':') : [];
-  const right = tail ? tail.split(':') : [];
-  const groups =
-    tail === undefined
-      ? left
-      : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
-  return groups
-    .slice(0, 4)
-    .map((g) => (parseInt(g, 16) || 0).toString(16))
-    .join(':');
-}
-
-/** IPv6 clients get a /64 bucket so one host can't rotate through its prefix. */
-function ipKey(req) {
-  const ip = req.ip || 'unknown';
-  if (ip.includes(':') && !ip.includes('.')) return `ip6:${ipv6Prefix64(ip)}`;
-  return `ip:${ip}`;
+export function ipKey(req) {
+  return `ip:${ipKeyGenerator(req.ip || 'unknown', 64)}`;
 }
 
 /** Verified identity when the bearer token checks out, else the client IP. */
@@ -87,36 +66,15 @@ function seatKey(req) {
 }
 
 export const apiLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: identityOrIpKey,
   windowMs: 60_000,
   limit: 300,
   message: { error: 'Too many requests. Please slow down.' },
 });
 
-export const joinFailLimiter = rateLimit({
-  ...common,
-  keyGenerator: ipKey,
-  windowMs: 5 * 60_000,
-  limit: 20,
-  // Only failed attempts (invalid/expired code -> 4xx) count, so an entire
-  // class joining with the correct code is never throttled.
-  skipSuccessfulRequests: true,
-  message: {
-    error: 'Too many join attempts. Wait a few minutes and try again.',
-  },
-});
-
-export const joinFloodLimiter = rateLimit({
-  ...common,
-  keyGenerator: ipKey,
-  windowMs: 5 * 60_000,
-  limit: 300,
-  message: { error: 'Too many join requests from this network. Try again shortly.' },
-});
-
 export const loginLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: ipKey,
   windowMs: 15 * 60_000,
   limit: 10,
@@ -125,7 +83,7 @@ export const loginLimiter = rateLimit({
 });
 
 export const checkpointLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: seatKey,
   windowMs: 60_000,
   limit: 30,
@@ -133,7 +91,7 @@ export const checkpointLimiter = rateLimit({
 });
 
 export const contentLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: seatKey,
   windowMs: 60_000,
   limit: 120,
@@ -146,15 +104,29 @@ export const contentLimiter = rateLimit({
  * may open an image-heavy section all at once.
  */
 export const imageLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: ipKey,
   windowMs: 60_000,
   limit: 3000,
   message: { error: 'Too many image requests. Try again shortly.' },
 });
 
+/**
+ * Exam autosaves (PUT /participant/exam/answer), per seat. Their own bucket,
+ * more generous than actionLimiter: a save is one small row update now that
+ * history rows are throttled (lib/answerHistory.js), and a fast typist on a
+ * client without debouncing could otherwise be refused mid-answer.
+ */
+export const answerLimiter = rateLimit({
+  ...limiterDefaults,
+  keyGenerator: seatKey,
+  windowMs: 60_000,
+  limit: 300,
+  message: { error: 'Too many saves. Please slow down.' },
+});
+
 export const actionLimiter = rateLimit({
-  ...common,
+  ...limiterDefaults,
   keyGenerator: seatKey,
   windowMs: 60_000,
   limit: 120,

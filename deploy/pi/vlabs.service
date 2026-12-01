@@ -10,8 +10,11 @@
 [Unit]
 Description=vLabs dynamic lab manual (API + SPA)
 Documentation=https://github.com/not-mehul/vLabs
+# time-sync.target: start once NTP has set the clock (a Pi has no real-time
+# clock). install.sh enables systemd-time-wait-sync.service, which holds the
+# target back until then, for at most 90 s (time-wait-sync-timeout.conf).
 After=network-online.target time-sync.target
-Wants=network-online.target
+Wants=network-online.target time-sync.target
 # Pull Caddy up alongside so https:// works after a reboot even if someone
 # disabled it by hand; failure of one does not take the other down.
 Wants=caddy.service

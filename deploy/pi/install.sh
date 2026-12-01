@@ -65,7 +65,12 @@ apt-get install -y -qq --no-install-recommends \
   ca-certificates curl gnupg git avahi-daemon iproute2 sqlite3 \
   debian-keyring debian-archive-keyring apt-transport-https >/dev/null
 
-if ! command -v node >/dev/null || [[ "$(node -v | cut -d. -f1 | tr -d v)" -lt 22 ]]; then
+# Vite 8 (the client build) needs Node 22.12 or later.
+node_ok() {
+  command -v node >/dev/null &&
+    node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'
+}
+if ! node_ok; then
   echo "  installing Node.js 22 from NodeSource"
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
   apt-get install -y -qq nodejs >/dev/null
@@ -188,7 +193,12 @@ install -m 0644 "$REPO_DIR/deploy/pi/vlabs-caddy-refresh.service" /etc/systemd/s
 # Point the backup unit at the real checkout location (it may not be /opt/vlabs).
 sed -i "s|/opt/vlabs|$REPO_DIR|g" /etc/systemd/system/vlabs.service /etc/systemd/system/vlabs-backup.service \
   /etc/systemd/system/vlabs-caddy-refresh.service
+# Wait (at most 90 s) for NTP before starting vLabs: see time-wait-sync-timeout.conf.
+install -d /etc/systemd/system/systemd-time-wait-sync.service.d
+install -m 0644 "$REPO_DIR/deploy/pi/time-wait-sync-timeout.conf" \
+  /etc/systemd/system/systemd-time-wait-sync.service.d/vlabs-timeout.conf
 systemctl daemon-reload
+systemctl enable systemd-time-wait-sync.service >/dev/null 2>&1 || true
 systemctl enable --now caddy vlabs vlabs-backup.timer >/dev/null
 systemctl enable vlabs-caddy-refresh.service >/dev/null
 systemctl restart caddy vlabs vlabs-caddy-refresh

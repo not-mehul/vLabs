@@ -19,7 +19,8 @@ import {
   examToMarkdown,
   SAMPLE_EXAM_MARKDOWN,
 } from '../../shared/exam-format.js';
-import { compileMask } from '../../shared/template-schema.js';
+import { compileMask, assignItemIds } from '../../shared/template-schema.js';
+import { sectionItems } from '../../shared/exam-schema.js';
 
 /** The message compileMask gives for a mask. */
 const patternError = (mask) => {
@@ -106,7 +107,7 @@ const doc = {
 
 test('examResultsToCsv: fixed columns then response/result/points/marker/comment per question', () => {
   const [header, row] = examResultsToCsv(doc).trim().split('\n');
-  assert.ok(header.startsWith('number,name,first_name,last_name,submitted'));
+  assert.ok(header.startsWith('number,name,first_name,last_name,name_changes,submitted'));
   assert.ok(
     header.endsWith(
       'q1_response,q1_result,q1_points,q1_marked_by,q1_comment,' +
@@ -481,4 +482,39 @@ Use {{ SUBNET }} on seat {{ SEAT_ID }}.
     'Unknown placeholder {{ STOER }} in Section 2 · question 1 accepted answers',
   ]);
   assert.deepEqual(normaliseExam({ content: [] }).variables, []);
+});
+
+test('stable ids round-trip through exam Markdown (sections, items, submit)', () => {
+  const exam = parseExamMarkdown(SAMPLE_EXAM_MARKDOWN);
+  assert.ok(
+    exam.content.every((sec) => !sec.id),
+    'the sample has no ids yet',
+  );
+  const saved = normaliseExam({
+    ...exam,
+    content: assignItemIds(structuredClone(exam.content), (sec) => sectionItems(sec)),
+  });
+  const md = examToMarkdown(saved);
+  assert.match(md, /^# \[submit\] .*\n> id: [a-z0-9]{10}\n/m);
+  const back = parseExamMarkdown(md);
+  assert.deepEqual(back, saved);
+  const ids = (e) => e.content.flatMap((sec) => [sec.id, ...sectionItems(sec).map((it) => it.id)]);
+  assert.ok(ids(back).every(Boolean), 'every section and item kept its id');
+  assert.equal(new Set(ids(back)).size, ids(back).length);
+  // Without ids the export is as before (no `> id:` lines).
+  assert.doesNotMatch(examToMarkdown(exam), /> id:/);
+});
+
+test('an optional section is labelled in the time column, and its time is exported', () => {
+  const timed = {
+    ...doc,
+    sections: [
+      { number: 1, title: 'Part 1' },
+      { number: 2, title: 'Extra credit', optional: true },
+    ],
+    participants: doc.participants.map((p) => ({ ...p, section_seconds: [61, 95] })),
+  };
+  const [header, row] = examResultsToCsv(timed).trim().split('\n');
+  assert.match(header, /,time_s1_part_1,time_s2_extra_credit_optional,q1_response/);
+  assert.match(row, /,61,95,/);
 });

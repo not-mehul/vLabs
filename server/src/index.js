@@ -33,6 +33,8 @@ const { createApp } = await import('./app.js');
 const { ensureSeed, needsBootstrapInstructor, accountsOnDefaultPassword } =
   await import('./db/seed.js');
 const { sweepExpiredSessions } = await import('./lib/sessionLifecycle.js');
+const { checkClockJump } = await import('./lib/clock.js');
+const { startEventLoopLog } = await import('./lib/eventLoop.js');
 
 for (const { name, value, fallback } of config.invalidSettings) {
   log.warn('config.invalid', {
@@ -105,7 +107,14 @@ sweepExpiredSessions();
 
 const app = createApp();
 
-const server = app.listen(config.port, config.host, () => {
+// Express 5 hands a listen error (port in use, address not available) to this
+// callback instead of throwing it: stop, as Express 4 did.
+const server = app.listen(config.port, config.host, (err) => {
+  if (err) {
+    log.error('server.listen.failed', { err, host: config.host, port: config.port });
+    console.error(`  Cannot listen on ${config.host}:${config.port}: ${err.message}`);
+    process.exit(1);
+  }
   console.log(`\n  vLabs API listening on http://${config.host}:${config.port}`);
   console.log(`  Environment: ${config.env}`);
   if (config.env !== 'production') {
@@ -152,6 +161,15 @@ const sweepTimer = setInterval(() => {
 }, 10 * 60_000);
 sweepTimer.unref();
 
+// Clock jumps (NTP correcting a Pi that booted with a stale time): checked
+// every 10 s as well as before each request (lib/clock.js).
+checkClockJump();
+const clockTimer = setInterval(checkClockJump, 10_000);
+clockTimer.unref();
+
+// LOG_EVENT_LOOP=1: event-loop delay every 10 s, for load tests (load/README.md).
+if (config.logEventLoop) startEventLoopLog();
+
 /* ---------------------------------------------------------------------- */
 /*  Graceful shutdown (systemd stop / Ctrl-C).                             */
 /* ---------------------------------------------------------------------- */
@@ -161,6 +179,7 @@ function shutdown(signal) {
   shuttingDown = true;
   log.info('server.shutdown', { signal });
   clearInterval(sweepTimer);
+  clearInterval(clockTimer);
 
   const force = setTimeout(() => {
     log.warn('server.shutdown.forced');

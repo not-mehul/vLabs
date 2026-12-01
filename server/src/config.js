@@ -9,7 +9,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // root, `node --watch` inside server/, or systemd with WorkingDirectory=…).
 // Real environment variables always win over the file (dotenv never
 // overrides), which is what systemd's EnvironmentFile and CI rely on.
-dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
+// `quiet`: dotenv 17+ prints a banner on every load, which would land in the
+// journal (and in every CLI command's output) as noise.
+dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env'), quiet: true });
 
 /**
  * Centralised runtime configuration.
@@ -82,6 +84,16 @@ function intSetting(name, fallback, min, max) {
   return fallback;
 }
 
+/** One of `allowed` (case-insensitive); anything else falls back (and is reported). */
+function enumSetting(name, fallback, allowed) {
+  const raw = process.env[name];
+  if (raw === undefined || String(raw).trim() === '') return fallback;
+  const v = String(raw).trim().toUpperCase();
+  if (allowed.includes(v)) return v;
+  invalidSettings.push({ name, value: raw, fallback });
+  return fallback;
+}
+
 const env = process.env.NODE_ENV || 'development';
 
 const config = {
@@ -96,6 +108,11 @@ const config = {
 
   // Absolute path to the SQLite database file.
   dbPath: process.env.DB_PATH || path.resolve(__dirname, '..', 'data', 'vlabs.sqlite'),
+
+  // SQLite durability (WAL either way): FULL (default) fsyncs every commit;
+  // NORMAL can lose the last moments of commits on a power cut, never
+  // corrupts. See db/index.js.
+  dbSynchronous: enumSetting('DB_SYNCHRONOUS', 'FULL', ['FULL', 'NORMAL']),
 
   // Express `trust proxy`. MUST match the real topology: when the app is
   // exposed directly, trusting X-Forwarded-For lets clients spoof their IP and
@@ -134,6 +151,18 @@ const config = {
   // deploy/pi/render-caddy.sh whenever the network changes). Missing file → the
   // portal simply shows no addresses (dev machines, other hosts).
   addressesFile: process.env.VLABS_ADDRESSES_FILE || '/run/vlabs-net/addresses.json',
+
+  // Refuse to launch a session while the system clock is not NTP-synchronised
+  // (lib/clock.js). CLOCK_SYNC_CHECK=on|off; default on in production (the
+  // Pi, which has no real-time clock), off elsewhere.
+  clockSyncCheck:
+    (process.env.CLOCK_SYNC_CHECK || (env === 'production' ? 'on' : 'off')).toLowerCase() !== 'off',
+
+  // LOG_EVENT_LOOP=1: log the event loop's delay (p50/p99/max) every 10 s
+  // (lib/eventLoop.js), for load tests.
+  logEventLoop: ['1', 'true', 'on', 'yes'].includes(
+    String(process.env.LOG_EVENT_LOOP || '').toLowerCase(),
+  ),
 
   // Instructor password policy (applies to the change-password endpoint).
   minPasswordLength: intSetting('MIN_PASSWORD_LENGTH', 10, 1, 200),

@@ -271,9 +271,18 @@ test('the admin is stored: a newly configured seed name does not move the role',
     });
     assert.equal(bob.status, 201);
     const bobToken = (await login('bob', 'bob-password-123')).token;
-    const made = await call('/api/auth/instructors', {
+    // Bob (not the admin) cannot create the account at all since 1.20.0…
+    const refused = await call('/api/auth/instructors', {
       method: 'POST',
       token: bobToken,
+      body: { username: 'newadmin', password: 'newadmin-pass-123' },
+    });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.data.code, 'ADMIN_ONLY');
+    // …and when the admin creates it, the configured name still grants nothing.
+    const made = await call('/api/auth/instructors', {
+      method: 'POST',
+      token,
       body: { username: 'newadmin', password: 'newadmin-pass-123' },
     });
     assert.equal(made.status, 201);
@@ -329,12 +338,16 @@ test('library images have their own rate limit, apart from the API-wide one', as
 });
 
 test('IPv6 clients are bucketed by their /64 however the address is written', async () => {
-  const { ipv6Prefix64 } = await import('../src/middleware/rateLimit.js');
-  assert.equal(ipv6Prefix64('2001:db8::1'), '2001:db8:0:0');
-  assert.equal(ipv6Prefix64('2001:db8:0:0:ffff::2'), '2001:db8:0:0');
-  assert.equal(ipv6Prefix64('2001:0db8:0000:0000:1:2:3:4'), '2001:db8:0:0');
-  assert.equal(ipv6Prefix64('fe80::1%eth0'), 'fe80:0:0:0');
-  assert.equal(ipv6Prefix64('::1'), '0:0:0:0');
+  const { ipKey } = await import('../src/middleware/rateLimit.js');
+  const key = (ip) => ipKey({ ip });
+  const net = key('2001:db8::1');
+  assert.equal(key('2001:db8:0:0:ffff::2'), net);
+  assert.equal(key('2001:0db8:0000:0000:1:2:3:4'), net);
+  assert.notEqual(key('2001:db8:0:1::1'), net);
+  assert.notEqual(key('::1'), net);
+  // IPv4 addresses stay one bucket each.
+  assert.equal(key('192.0.2.7'), 'ip:192.0.2.7');
+  assert.notEqual(key('192.0.2.8'), key('192.0.2.7'));
 });
 
 /* ------------------------------------------------------------------------ */
@@ -390,7 +403,11 @@ test('a database from a newer release is refused at start-up', async () => {
       timeout: 20_000,
     });
     assert.equal(out.status, 1);
-    assert.match(out.stderr, /schema version 99; this vLabs understands up to 13/);
+    const { LATEST_SCHEMA } = await import('../src/db/index.js');
+    assert.match(
+      out.stderr,
+      new RegExp(`schema version 99; this vLabs understands up to ${LATEST_SCHEMA}\\.`),
+    );
     // Untouched: no migration ran and no table was created.
     const after = new Database(newer, { readonly: true });
     assert.equal(after.pragma('user_version', { simple: true }), 99);

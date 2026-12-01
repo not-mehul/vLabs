@@ -81,6 +81,12 @@
  * section heading and its first item is an untitled Informational item.
  * Fenced code blocks are copied verbatim.
  *
+ * `> id: k3x9a2bq` directly under a `# ` section heading or a `## ` item
+ * heading is that section's or item's stable id (every export writes it; see
+ * assignItemIds). Keeping it lets an exam edited as Markdown be pushed into a
+ * running session without moving anyone's answers. Leave it out for new
+ * sections and items: saving gives them one, and repairs a duplicated one.
+ *
  * `# [submit] Title` is the final submit section: its text is shown above
  * the button and `> review: false` leaves out the answered / unanswered
  * summary. An exam without one gets the default (see normaliseExam), and
@@ -88,6 +94,10 @@
  */
 
 import { normaliseExam, QUESTION_TYPES } from './exam-schema.js';
+import { cleanItemId } from './template-schema.js';
+
+/** `> id: <id>` — a section's or item's stable id, directly under its heading. */
+const ID_RE = /^>\s*id\s*:\s*(\S*)\s*$/i;
 
 export const TYPE_ALIASES = Object.freeze({
   single: 'single',
@@ -212,6 +222,8 @@ export function parseExamMarkdown(text) {
   let item = null; // the item being read; step items collect `tasks`
   let body = [];
   let inFence = false;
+  // The section or item whose heading was the previous line (`> id:` target).
+  let idTarget = null;
 
   // Close the current item (or the submit section's text).
   const flush = () => {
@@ -228,11 +240,11 @@ export function parseExamMarkdown(text) {
     }
     if (item.type === 'step') {
       const { title, tasks } = item;
-      section.items.push(
+      const stepItem =
         tasks.length || item.checklist
           ? { type: 'checklist', title, body: text, tasks }
-          : { type: 'info', title, body: text },
-      );
+          : { type: 'info', title, body: text };
+      section.items.push(item.id ? { id: item.id, ...stepItem } : stepItem);
     } else {
       item.prompt = [item.heading.trim(), text].filter(Boolean).join('\n\n');
       delete item.heading;
@@ -244,6 +256,15 @@ export function parseExamMarkdown(text) {
   for (; i < lines.length; i += 1) {
     const line = lines[i];
     if (FENCE_RE.test(line)) inFence = !inFence;
+    const target = idTarget;
+    idTarget = null;
+    const idLine = !inFence && target ? ID_RE.exec(line) : null;
+    if (idLine) {
+      const id = cleanItemId(idLine[1]);
+      if (id) target.id = id;
+      idTarget = target; // `> minutes:` etc. may follow a section's id
+      continue;
+    }
     if (!inFence && /^#\s+/.test(line)) {
       flush();
       const rest = line.replace(/^#\s+/, '').trim();
@@ -253,6 +274,7 @@ export function parseExamMarkdown(text) {
       section = kind === 'submit' ? { type: 'submit', title, body: '' } : { title, items: [] };
       exam.content.push(section);
       item = null;
+      idTarget = section;
       continue;
     }
     // Section settings, anywhere but inside a question (where they are text).
@@ -263,6 +285,7 @@ export function parseExamMarkdown(text) {
       else if (key === 'optional') {
         if (section.type !== 'submit') section.optional = setting[2].trim();
       } else if (section.type === 'submit') section.review = setting[2].trim();
+      if (target === section) idTarget = section;
       continue;
     }
     if (!inFence && /^##\s+/.test(line)) {
@@ -288,6 +311,7 @@ export function parseExamMarkdown(text) {
           tasks: [],
           checklist: STEP_ALIASES[raw] === 'checklist',
         };
+        idTarget = item;
         continue;
       }
       const type = m ? TYPE_ALIASES[raw] : 'single';
@@ -300,6 +324,7 @@ export function parseExamMarkdown(text) {
         correct: type === 'multiple' ? [] : null,
         accepted: [],
       };
+      idTarget = item;
       continue;
     }
     if (!inFence && item?.type === 'step') {
@@ -351,18 +376,21 @@ export function examToMarkdown(input) {
   for (const sec of exam.content) {
     if (sec.type === 'submit') {
       out.push(`# [submit] ${sec.title}`);
+      if (sec.id) out.push(`> id: ${sec.id}`);
       if (!sec.review) out.push('> review: false');
       out.push('');
       if (sec.body.trim()) out.push(sec.body.trim(), '');
       continue;
     }
     out.push(`# ${sec.title}`);
+    if (sec.id) out.push(`> id: ${sec.id}`);
     if (sec.minutes) out.push(`> minutes: ${sec.minutes}`);
     if (sec.optional) out.push('> optional: true');
     out.push('');
     for (const it of sec.items) {
       if (it.type === 'info' || it.type === 'checklist') {
         out.push(`## [${it.type}]${it.title ? ` ${it.title}` : ''}`);
+        if (it.id) out.push(`> id: ${it.id}`);
         if (it.body.trim()) out.push(it.body.trim());
         if (it.type === 'checklist') out.push(...it.tasks.map((t) => `- [ ] ${t}`));
         out.push('');
@@ -371,6 +399,7 @@ export function examToMarkdown(input) {
       const prompt = it.prompt.trim();
       const oneLine = prompt && !prompt.includes('\n') && !prompt.startsWith('#');
       out.push(`## [${it.type}]${oneLine ? ` ${prompt}` : ''}`);
+      if (it.id) out.push(`> id: ${it.id}`);
       if (!oneLine && prompt) out.push(prompt);
       if (QUESTION_TYPES[it.type].hasOptions) {
         it.options.forEach((o, oi) => {

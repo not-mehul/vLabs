@@ -254,24 +254,33 @@ export default function InstructorAccounts() {
         </div>
       </section>
 
-      <form
-        className="panel form admin-grid__add"
-        onSubmit={add}
-        aria-labelledby="add-instructor-title"
-      >
-        <h2 className="panel__title" id="add-instructor-title">
-          <Icon name="plus" size={16} /> Add an instructor
-        </h2>
-        <NewInstructorFields
-          username={username}
-          setUsername={setUsername}
-          password={password}
-          setPassword={setPassword}
-        />
-        <button type="submit" className="btn btn--primary" disabled={busy || !username.trim()}>
-          <Icon name="plus" size={15} /> {busy ? 'Adding…' : 'Add instructor'}
-        </button>
-      </form>
+      {iAmAdmin ? (
+        <form
+          className="panel form admin-grid__add"
+          onSubmit={add}
+          aria-labelledby="add-instructor-title"
+        >
+          <h2 className="panel__title" id="add-instructor-title">
+            <Icon name="plus" size={16} /> Add an instructor
+          </h2>
+          <NewInstructorFields
+            username={username}
+            setUsername={setUsername}
+            password={password}
+            setPassword={setPassword}
+          />
+          <button type="submit" className="btn btn--primary" disabled={busy || !username.trim()}>
+            <Icon name="plus" size={15} /> {busy ? 'Adding…' : 'Add instructor'}
+          </button>
+        </form>
+      ) : (
+        <section className="panel admin-grid__add" aria-labelledby="add-instructor-title">
+          <h2 className="panel__title" id="add-instructor-title">
+            <Icon name="plus" size={16} /> Add an instructor
+          </h2>
+          <p className="muted">Only the admin account can add instructors. Ask your admin.</p>
+        </section>
+      )}
     </>
   );
 }

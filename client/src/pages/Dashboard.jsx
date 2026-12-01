@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { api } from '../api.js';
 import { formatDateTime } from '../lib/datetime.js';
 import { rowLink, stopRowClick } from '../lib/rowLink.js';
@@ -44,15 +44,27 @@ function CreateSession({ templates, sessions, onCreated }) {
     }
     setBusy(true);
     setError('');
+    const payload = {
+      template_id: Number(templateId),
+      title,
+      duration_minutes: Number(duration),
+      seat_source_session_id: seatSource ? Number(seatSource) : null,
+    };
     try {
-      const res = await call((t) =>
-        api.createSession(t, {
-          template_id: Number(templateId),
-          title,
-          duration_minutes: Number(duration),
-          seat_source_session_id: seatSource ? Number(seatSource) : null,
-        }),
-      );
+      let res;
+      try {
+        res = await call((t) => api.createSession(t, payload));
+      } catch (err) {
+        // The server's clock is not synchronised yet (a Pi just powered on
+        // without internet): the end time may be wrong. Launch only if asked.
+        if (err.code !== 'CLOCK_UNSYNCED') throw err;
+        const ok = window.confirm(
+          "This server's clock has not been synchronised yet (it has no internet time), so the " +
+            "session's end time and timers could be wrong.\n\nLaunch anyway?",
+        );
+        if (!ok) return;
+        res = await call((t) => api.createSession(t, { ...payload, allow_unsynced_clock: true }));
+      }
       setTitle('');
       setSeatSource('');
       onCreated(res);
@@ -255,6 +267,17 @@ export default function Dashboard() {
 
   usePolling(refresh, 10000);
 
+  // Whether the server's clock is synchronised (a Pi has no real-time clock).
+  const [clock, setClock] = useState(null);
+  const loadClock = useCallback(
+    (isCurrent) =>
+      call((t) => api.serverClock(t))
+        .then((c) => isCurrent() && setClock(c))
+        .catch(() => {}),
+    [call],
+  );
+  usePolling(loadClock, 30000);
+
   const mine = sessions.filter((s) => s.can_manage !== false);
   const others = sessions.filter((s) => s.can_manage === false);
 
@@ -278,6 +301,17 @@ export default function Dashboard() {
         <h1>Sessions</h1>
         <p className="muted">Launch live labs and exams and monitor participants in real time.</p>
       </div>
+
+      {clock?.synced === false && (
+        <div className="banner banner--warn" role="alert">
+          <Icon name="clock" size={16} />
+          <span>
+            <strong>The server&apos;s clock is not synchronised yet.</strong> It has no internet
+            time, so session end times and timers could be wrong. Connect it to a network with
+            internet access; this clears within a minute or two once it can reach a time server.
+          </span>
+        </div>
+      )}
 
       <CreateSession
         templates={templates}

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db/index.js';
 import { requireInstructor } from '../middleware/auth.js';
-import { httpError, idParam } from '../middleware/errorHandler.js';
+import { asyncHandler, httpError, idParam } from '../middleware/errorHandler.js';
 import { isoInMinutes, nowIso, secondsBetween, parseUtc } from '../lib/time.js';
 import {
   isSectionCleared,
@@ -51,7 +51,8 @@ import {
   sweepExpiredSessions,
   snapshotTemplateIntoSession,
   collectExamSubmissions,
-  completeLabSeat,
+  labCompletion,
+  logLabCompletion,
 } from '../lib/sessionLifecycle.js';
 import { sectionTimeDetail, labStepStats } from '../lib/sectionDetail.js';
 import {
@@ -62,6 +63,11 @@ import {
   seatSourceSummary,
 } from '../lib/seatSource.js';
 import { log } from '../lib/logger.js';
+import { idOverlap } from '../lib/contentRemap.js';
+import { updateParticipant } from '../lib/participantUpdate.js';
+import { clockStatus } from '../lib/clock.js';
+import { cleanName, nameKey, nameProblem } from '../lib/names.js';
+import { joinFailures, resetJoinLimits } from '../middleware/joinLimits.js';
 
 const router = Router();
 router.use(requireInstructor);
@@ -72,6 +78,7 @@ const DEFAULT_SESSION_MINUTES = Object.freeze({ lab: 8 * 60, exam: 60 });
 const q = {
   codeClash: db.prepare('SELECT 1 FROM sessions WHERE room_code = ? AND is_active = 1'),
   template: db.prepare('SELECT * FROM templates WHERE id = ?'),
+  templateContent: db.prepare('SELECT content FROM templates WHERE id = ?'),
   insert: db.prepare(
     `INSERT INTO sessions
        (room_code, title, kind, template_id, instructor_id, template_version, template_title,
@@ -102,17 +109,15 @@ const q = {
   ),
   participants: db.prepare('SELECT * FROM participants WHERE session_id = ? ORDER BY seat_number'),
   participant: db.prepare('SELECT * FROM participants WHERE id = ? AND session_id = ?'),
+  byNameKey: db.prepare(
+    'SELECT id, seat_number, first_name, last_name FROM participants WHERE session_id = ? AND name_key = ?',
+  ),
   terminate: db.prepare('UPDATE sessions SET is_active = 0, ended_at = ? WHERE id = ?'),
   extend: db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?'),
   remove: db.prepare('DELETE FROM sessions WHERE id = ?'),
-  setGrades: db.prepare('UPDATE participants SET grades = ? WHERE id = ?'),
   setBreaks: db.prepare('UPDATE sessions SET breaks = ? WHERE id = ?'),
   removeParticipant: db.prepare('DELETE FROM participants WHERE id = ? AND session_id = ?'),
   setSeat: db.prepare('UPDATE participants SET seat_number = ? WHERE id = ?'),
-  setCheckpoints: db.prepare(
-    `UPDATE participants SET completed_checkpoints = ?, captured_values = ?, checkpoint_log = ?
-      WHERE id = ?`,
-  ),
   // Unbinds the exam seat from its device and signs that device out; the next
   // join with the same name (on any device) takes the seat over.
   releaseSeat: db.prepare(
@@ -264,6 +269,8 @@ function participantView(p, sections, breaks = []) {
     now,
     breaks,
     frozen: Boolean(p.completed_at),
+    // Optional sections keep counting after completion (participant.js /progress).
+    keepsCounting: sections.map((s) => isOptionalSection(s)),
   });
   const onFurthest = complete ? 0 : sectionSeconds[progress.furthest] || 0;
   const allocated = allocatedSeconds(sections[progress.furthest]);
@@ -300,12 +307,18 @@ function participantView(p, sections, breaks = []) {
     // Judged against the section's allocated minutes (fallback thresholds when unset).
     allocated_seconds: allocated,
     time_status: complete ? 'ok' : timeStatus(onFurthest, allocated),
-    total_seconds: activeSecondsBetween(p.joined_at, clockEnd || now, breaks),
+    // Joined → completed, plus any time spent in optional sections after that.
+    total_seconds: Math.max(
+      activeSecondsBetween(p.joined_at, clockEnd || now, breaks),
+      complete ? sectionSeconds.reduce((n, s) => n + s, 0) : 0,
+    ),
     section_seconds: sectionSeconds,
     progress_pct: progress.progressPct,
     joined_at: p.joined_at,
     last_seen_at: p.last_seen_at,
     seconds_since_seen: secondsSinceSeen,
+    // Names corrected by an instructor: [{ from, to, by, at }].
+    name_changes: jsonArray(p.name_log),
   };
 }
 
@@ -414,6 +427,8 @@ function summarise(row, viewerId) {
     ended_at: row.ended_at,
     // Lets the monitor's countdown correct for the instructor device's clock.
     server_time: nowIso(),
+    // Failed joins over the last 5 minutes, per network (middleware/joinLimits.js).
+    join_failures: sessionStatus(row) === 'active' ? joinFailures(row.id) : null,
   };
 }
 
@@ -433,6 +448,17 @@ router.post('/', (req, res) => {
   if (!template) throw httpError(400, 'template_id does not reference a template');
   if (template.archived_at)
     throw httpError(409, 'This template is archived — restore it to launch a session');
+
+  // A Pi has no real-time clock: until NTP has set it, an expiry worked out
+  // now could be days off. Launch only once synchronised, or when told to.
+  if (req.body?.allow_unsynced_clock !== true && clockStatus().synced === false) {
+    throw httpError(
+      409,
+      "This server's clock has not been synchronised yet, so the session's end time could be wrong. " +
+        'Connect the server to a network with internet access and wait a minute, or launch anyway.',
+      'CLOCK_UNSYNCED',
+    );
+  }
 
   const exam = template.kind === 'exam';
   // Default length: a lab day (8 h) or an exam hour.
@@ -508,6 +534,64 @@ router.get('/:id/participants/:pid', (req, res) => {
 });
 
 /**
+ * PUT /api/sessions/:id/participants/:pid/name — body { first_name, last_name }.
+ * Owner only; labs and exams, active or ended. Corrects a name typed wrong
+ * at join: the same rules and Unicode form as joining, and refused with 409
+ * NAME_IN_USE when another seat of the session has that name. The seat
+ * number, progress and answers are unchanged; formulas using first_name /
+ * last_name follow the new name (the participant's page reloads through
+ * /participant/status). An exam seat stays bound to its device; a lab seat
+ * is rejoined with the new name from now on. Logged in the seat's name_log
+ * (shown in the drawer and exports).
+ */
+router.put('/:id/participants/:pid/name', (req, res) => {
+  const row = ownedOr404(req);
+  const p0 = participantOr404(req, row);
+  const first = cleanName(req.body?.first_name);
+  const last = cleanName(req.body?.last_name);
+  const problem = nameProblem(first, last);
+  if (problem) throw httpError(400, problem.replace('your', 'a'));
+  const key = nameKey(first, last);
+  const now = nowIso();
+  let from = null;
+  const { row: p } = updateParticipant(p0.id, (seat) => {
+    if (seat.first_name === first && seat.last_name === last) return null;
+    const clash = q.byNameKey.get(row.id, key);
+    if (clash && clash.id !== seat.id) {
+      throw httpError(
+        409,
+        `${`${clash.first_name} ${clash.last_name}`.trim()} (seat ${clash.seat_number}) already has this name`,
+        'NAME_IN_USE',
+      );
+    }
+    from = { first_name: seat.first_name, last_name: seat.last_name };
+    const changes = jsonArray(seat.name_log);
+    changes.push({
+      from,
+      to: { first_name: first, last_name: last },
+      by: req.instructor.username,
+      at: now,
+    });
+    return { first_name: first, last_name: last, name_key: key, name_log: changes.slice(-50) };
+  });
+  if (from) {
+    log.info('participant.name.changed', {
+      session: row.id,
+      participant: p.id,
+      instructor: req.instructor.id,
+    });
+  }
+  res.json({
+    id: p.id,
+    seat_number: p.seat_number,
+    first_name: p.first_name,
+    last_name: p.last_name,
+    name: `${p.first_name} ${p.last_name}`.trim(),
+    name_changes: jsonArray(p.name_log),
+  });
+});
+
+/**
  * PUT /api/sessions/:id/participants/:pid/seat — body { seat_number }. Gives
  * the participant another seat number (a typo or a name clash kept them from
  * their lab seat). Refused when someone else holds that number. Their exam or
@@ -556,7 +640,7 @@ router.post('/:id/participants/:pid/checkpoints/:key/unlock', (req, res) => {
   const row = ownedOr404(req);
   if (isExam(row)) throw httpError(409, 'Only lab checkpoints can be unlocked');
   if (sessionStatus(row) !== 'active') throw httpError(409, 'The session is not active');
-  const p = participantOr404(req, row);
+  const p0 = participantOr404(req, row);
   const sections = contentOf(row);
   const [si, sti] = String(req.params.key)
     .split('.')
@@ -564,55 +648,65 @@ router.post('/:id/participants/:pid/checkpoints/:key/unlock', (req, res) => {
   const step = sections[si]?.steps?.[sti];
   if (!step || !stepHasCheckpoint(step)) throw httpError(404, 'Checkpoint not found');
   const key = checkpointKey(si, sti);
-  const completed = new Set(jsonArray(p.completed_checkpoints));
-  if (completed.has(key)) return res.json({ ok: true, already: true });
-  if (
-    si > computeUnlockedSection(sections, completed) ||
-    !isStepReachable(sections, si, sti, completed)
-  ) {
-    throw httpError(409, 'The participant has not reached this checkpoint yet');
-  }
-
-  const captured = jsonObject(p.captured_values);
-  const capture = step.checkpoint.capture || null;
-  let value = null;
-  if (capture) {
-    const context = seatContext(variablesOf(row), p.seat_number, {
-      firstName: p.first_name,
-      lastName: p.last_name,
-      captured,
-    });
-    if (checkpointMode(step) === 'pattern') {
-      const typed = typeof req.body?.value === 'string' ? req.body.value : '';
-      const match = matchCheckpoint(step, context, typed);
-      if (!match.ok) {
-        throw httpError(
-          400,
-          `This checkpoint saves the answer as {{ ${capture} }}: enter a value in the expected format`,
-          'VALUE_REQUIRED',
-        );
-      }
-      value = match.value;
-    } else {
-      // The seat's own answer as authored (placeholders resolved, casing kept),
-      // exactly what the participant entering it would have saved.
-      value = injectVariables(String(step.checkpoint.answer), context).trim();
-    }
-    captured[capture] = value;
-  }
-
   const now = nowIso();
-  const entries = jsonArray(p.checkpoint_log);
-  entries.push({ k: key, a: value ?? '', ok: 1, at: now, by: req.instructor.username });
-  completed.add(key);
-  q.setCheckpoints.run(
-    JSON.stringify([...completed]),
-    JSON.stringify(captured),
-    JSON.stringify(entries.slice(-200)),
-    p.id,
-  );
-  // Clearing the last checkpoint completes the lab, as it would for the participant.
-  if (labProgress(sections, p, completed).complete) completeLabSeat(p, now, breaksOf(row));
+  let already = false;
+  const { row: p } = updateParticipant(p0.id, (seat) => {
+    const completed = new Set(jsonArray(seat.completed_checkpoints));
+    if (completed.has(key)) {
+      already = true;
+      return null;
+    }
+    if (
+      si > computeUnlockedSection(sections, completed) ||
+      !isStepReachable(sections, si, sti, completed)
+    ) {
+      throw httpError(409, 'The participant has not reached this checkpoint yet');
+    }
+
+    const captured = jsonObject(seat.captured_values);
+    const capture = step.checkpoint.capture || null;
+    let value = null;
+    if (capture) {
+      const context = seatContext(variablesOf(row), seat.seat_number, {
+        firstName: seat.first_name,
+        lastName: seat.last_name,
+        captured,
+      });
+      if (checkpointMode(step) === 'pattern') {
+        const typed = typeof req.body?.value === 'string' ? req.body.value : '';
+        const match = matchCheckpoint(step, context, typed);
+        if (!match.ok) {
+          throw httpError(
+            400,
+            `This checkpoint saves the answer as {{ ${capture} }}: enter a value in the expected format`,
+            'VALUE_REQUIRED',
+          );
+        }
+        value = match.value;
+      } else {
+        // The seat's own answer as authored (placeholders resolved, casing kept),
+        // exactly what the participant entering it would have saved.
+        value = injectVariables(String(step.checkpoint.answer), context).trim();
+      }
+      captured[capture] = value;
+    }
+
+    const entries = jsonArray(seat.checkpoint_log);
+    entries.push({ k: key, a: value ?? '', ok: 1, at: now, by: req.instructor.username });
+    completed.add(key);
+    const patch = {
+      completed_checkpoints: [...completed],
+      captured_values: captured,
+      checkpoint_log: entries.slice(-200),
+    };
+    // Clearing the last checkpoint completes the lab, as it would for the participant.
+    if (labProgress(sections, seat, completed).complete) {
+      Object.assign(patch, labCompletion(seat, now, breaksOf(row)));
+    }
+    return patch;
+  });
+  if (already) return res.json({ ok: true, already: true });
+  if (p.completed_at === now) logLabCompletion(p);
   log.info('checkpoint.unlocked', {
     session: row.id,
     participant: p.id,
@@ -647,44 +741,44 @@ router.put('/:id/participants/:pid/marks/:key', (req, res) => {
     throw httpError(400, 'Give correct, points or comment');
   }
   const question = entry.q;
-  const grades = jsonObject(p.grades);
-  const mark = { ...(grades[key] || {}) };
-  if (has('correct')) {
-    const verdict = body.correct;
-    if (verdict !== true && verdict !== false && verdict !== null) {
-      throw httpError(400, 'correct must be true, false or null');
+  // Check the request first; apply it to the mark as stored at write time.
+  if (has('correct') && ![true, false, null].includes(body.correct)) {
+    throw httpError(400, 'correct must be true, false or null');
+  }
+  if (has('points') && body.points !== null && !isValidMarkPoints(body.points, question.points)) {
+    throw httpError(400, `points must be from 0 to ${question.points}, in steps of 0.5 (or null)`);
+  }
+  if (has('comment') && body.comment !== null && typeof body.comment !== 'string') {
+    throw httpError(400, 'comment must be text or null');
+  }
+  const comment = has('comment') && body.comment !== null ? body.comment.trim() : '';
+  if (comment.length > 1000) throw httpError(400, 'A comment can be at most 1000 characters');
+
+  let grades;
+  updateParticipant(p.id, (seat) => {
+    grades = jsonObject(seat.grades);
+    const mark = { ...(grades[key] || {}) };
+    if (has('correct')) {
+      delete mark.points;
+      if (body.correct === null) delete mark.correct;
+      else mark.correct = body.correct ? 1 : 0;
     }
-    delete mark.points;
-    if (verdict === null) delete mark.correct;
-    else mark.correct = verdict ? 1 : 0;
-  }
-  if (has('points')) {
-    const points = body.points;
-    if (points !== null && !isValidMarkPoints(points, question.points)) {
-      throw httpError(
-        400,
-        `points must be from 0 to ${question.points}, in steps of 0.5 (or null)`,
-      );
+    if (has('points')) {
+      delete mark.correct;
+      if (body.points === null) delete mark.points;
+      else mark.points = body.points;
     }
-    delete mark.correct;
-    if (points === null) delete mark.points;
-    else mark.points = points;
-  }
-  if (has('comment')) {
-    if (body.comment !== null && typeof body.comment !== 'string') {
-      throw httpError(400, 'comment must be text or null');
+    if (has('comment')) {
+      if (comment) mark.comment = comment;
+      else delete mark.comment;
     }
-    const comment = body.comment === null ? '' : body.comment.trim();
-    if (comment.length > 1000) throw httpError(400, 'A comment can be at most 1000 characters');
-    if (comment) mark.comment = comment;
-    else delete mark.comment;
-  }
-  if ('correct' in mark || 'points' in mark || 'comment' in mark) {
-    grades[key] = { ...mark, by: req.instructor.username, at: nowIso() };
-  } else {
-    delete grades[key];
-  }
-  q.setGrades.run(JSON.stringify(grades), p.id);
+    if ('correct' in mark || 'points' in mark || 'comment' in mark) {
+      grades[key] = { ...mark, by: req.instructor.username, at: nowIso() };
+    } else {
+      delete grades[key];
+    }
+    return { grades };
+  });
   log.info('exam.marked', {
     session: row.id,
     participant: p.id,
@@ -952,11 +1046,33 @@ router.post('/:id/extend', (req, res) => {
  * Checkpoints already cleared are re-evaluated against the new structure, so
  * a reordered manual can move participants forwards or backwards — the UI
  * warns before calling this.
+ *
+ * Work moves by stable id (lib/contentRemap.js). When the new version keeps
+ * fewer than half of the session's ids (a template rebuilt by hand, or a
+ * Markdown file without its `> id:` lines), most work would be paired up by
+ * position instead, so the push is refused with 409 LOW_ID_OVERLAP and the
+ * overlap until it is repeated with { "allow_positional": true }.
  */
 router.post('/:id/push-template', (req, res) => {
   const row = ownedOr404(req);
   if (!row.is_active) throw httpError(409, 'Cannot update an ended session');
   if (!row.template_id) throw httpError(409, 'The master template was deleted; nothing to push');
+  const latest = q.templateContent.get(row.template_id);
+  if (latest && req.body?.allow_positional !== true) {
+    const overlap = idOverlap(jsonArray(row.content), jsonArray(latest.content), row.kind || 'lab');
+    if (overlap.ratio < 0.5) {
+      const pct = Math.round(overlap.ratio * 100);
+      const err = httpError(
+        409,
+        `The new version keeps ${overlap.matched} of this session's ${overlap.total} section and ` +
+          `item ids (${pct}%), so most answers and progress would be matched by position and may ` +
+          'move to different questions. Push anyway with allow_positional.',
+        'LOW_ID_OVERLAP',
+      );
+      err.overlap = overlap;
+      throw err;
+    }
+  }
   const result = snapshotTemplateIntoSession(row.id, row.template_id);
   log.info('session.template.pushed', {
     session: row.id,
@@ -965,6 +1081,25 @@ router.post('/:id/push-template', (req, res) => {
   });
   res.json({ id: row.id, template_version: result.version, section_count: result.section_count });
 });
+
+/**
+ * POST /api/sessions/:id/reset-join-limits — owner only. Forgets this
+ * session's failed joins and lifts the per-network lockouts they caused
+ * (a class that mistyped names, say), so everyone can try again at once.
+ */
+router.post(
+  '/:id/reset-join-limits',
+  asyncHandler(async (req, res) => {
+    const row = ownedOr404(req);
+    const networks = await resetJoinLimits(row.id);
+    log.info('session.join_limits.reset', {
+      session: row.id,
+      networks,
+      instructor: req.instructor.id,
+    });
+    res.json({ ok: true, networks_reset: networks, join_failures: joinFailures(row.id) });
+  }),
+);
 
 /** DELETE /api/sessions/:id — permanently delete a session and its data. */
 router.delete('/:id', (req, res) => {
@@ -1053,6 +1188,8 @@ router.get('/:id/export', (req, res) => {
       total_seconds: d.total_seconds,
       joined_at: p.joined_at,
       last_seen_at: p.last_seen_at,
+      // Names corrected by an instructor: [{ from, to, by, at }].
+      name_changes: d.name_changes,
       // Time spent per section, in manual order (seconds; the open visit of an
       // in-progress seat is included up to export time).
       section_seconds: d.section_seconds,
@@ -1171,6 +1308,8 @@ function examExport(row) {
     number: i + 1,
     title: sec.title || `Section ${i + 1}`,
     question_count: sectionItems(sec).filter(isQuestion).length,
+    // Optional sections are left out of progress; their time is counted.
+    optional: !isSubmitSection(sec) && isOptionalSection(sec),
     minutes: sec.minutes || null,
     avg_seconds: averages[i].avg_seconds,
     completed_count: averages[i].completed_count,
@@ -1209,6 +1348,7 @@ function examExport(row) {
       furthest_section: v.furthest_section + 1,
       // Seconds per section in exam order (breaks excluded).
       section_seconds: v.section_seconds,
+      name_changes: v.name_changes,
       joined_at: p.joined_at,
       last_seen_at: p.last_seen_at,
       responses: graded[pi].map((g) => ({

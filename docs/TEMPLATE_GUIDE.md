@@ -6,20 +6,23 @@ template model, the authoring Markdown format, every rule the server enforces,
 the formula and pattern languages, how delivery and gating work for
 participants, and complete example templates for different kinds of courses.
 
-Applies to vLabs **1.10.0**.
+Applies to vLabs **1.20.0**.
 
-> **Where labs are written.** Labs are written in **vLabs Template Studio**.
-> In the portal it is the template editor: **Templates → New lab**, or open
-> any lab, and **Save** stores a new version. The same Studio works offline
-> as one file (**Templates → Offline Studio**, or
-> `docs/vlabs_template_studio.html`); bring its `.zip` package (template +
-> images), `.md` or `.json` in under **Templates → Import**. Both check a lab
-> with the rules below before you save. The format described below is what
-> both read and write.
+> **Where labs are written.** Labs are written in the portal's **template
+> editor**: **Templates → New lab**, or open any lab, and **Save** (or
+> Ctrl/⌘+S) stores a new version. Its views are **Content** (sections and
+> steps), **Variables** (formulas and their value for a chosen seat),
+> **Preview** (the manual as one seat sees it), **Audit** (every rule below,
+> checked as you type) and **Images** (the library). **Import** takes a
+> `.zip` package (template + images), `.md` or `.json` (also from
+> **Templates → Import**), and **Export** writes the same three. The format
+> described below is what it reads and writes. (Before 1.20.0 this was
+> vLabs Template Studio, also offered as an offline file; packages it
+> exported import unchanged.)
 >
 > **Exams** are a separate template kind with their own format — see
-> [EXAM_GUIDE.md](EXAM_GUIDE.md). The Studio writes those too (**New → New
-> Exam**), and **Templates → Import** recognises which kind a file is.
+> [EXAM_GUIDE.md](EXAM_GUIDE.md). The editor writes those too (**Templates →
+> New exam**), and **Templates → Import** recognises which kind a file is.
 
 ---
 
@@ -57,11 +60,18 @@ Applies to vLabs **1.10.0**.
 
 1. You write a **template**: a title, optional description, a list of
    **variables** (formulas), and ordered **sections** of ordered **steps**.
-2. You write it in **vLabs Template Studio**, in the portal or offline
-   (then import it under **Templates → Import** as a `.zip` package, `.md`
-   or `.json`). The Studio flags unknown placeholders as you type, previews
-   the manual for any seat number, and the portal keeps a change history
-   with revert.
+2. You write it in the portal's template editor, or in any text editor as
+   Markdown (then import it under **Templates → Import** as a `.zip`
+   package, `.md` or `.json`). The editor flags unknown placeholders as you
+   type, previews the manual for any seat number, and keeps a change
+   history with revert.
+
+   A `.zip` package holds `template.json` and its images under `images/`
+   (the `template.md` beside them is for people and is not read). A package
+   is refused, with the reason, if an entry name contains `..` or starts
+   with `/`, `\` or a drive letter, if it has more than 200 entries, an
+   image over 3 MB, more than 50 MB in all once unpacked, or an entry
+   compressed more than 100:1. Anything else in it is left out and named.
 3. **Saving validates** the whole template. If any rule in this guide is
    broken the save is refused and every problem is listed with its location
    ("Section 2 · step 3 checkpoint answer"). Nothing partial is stored.
@@ -77,7 +87,12 @@ session. Anyone who joins under the same name gets their day-one seat
 number, and so the same values; anyone else is numbered above day one's
 highest seat. **Change seat** in the participant panel fixes typos and name
 clashes: their manual and checkpoint answers switch to the new seat's values
-at once, and checkpoints already cleared stay cleared. **Duplicate** on the
+at once, and checkpoints already cleared stay cleared. **Edit name** in the
+same panel corrects the name itself (the session's owner only, during or
+after the session): the seat and progress stay, formulas using `first_name`
+/ `last_name` (a user name, say) follow the new name and the participant's
+page reloads, and they rejoin with the new name. Another seat with the same
+name refuses it; every correction is listed in the panel and the exports. **Duplicate** on the
 Templates page copies a lab (for next term, or a variant) as a new template
 with its own history.
 
@@ -121,9 +136,9 @@ only to later steps.
 ## 3. Authoring in Markdown
 
 The Markdown format is the recommended way to write templates: it is
-readable, diff-able, and round-trips losslessly through the Studio's
+readable, diff-able, and round-trips losslessly through the editor's
 **Export → Markdown**. Import it with **Templates → Import** (or the
-Studio's **Import** to replace the template you are editing).
+editor's **Import** to replace the template you are editing).
 
 ### 3.1 Anatomy
 
@@ -177,9 +192,10 @@ Write **{{ SERIAL }}** on the label and attach it.
 | Front matter | `---` … `---` at the very top | Keys: `title`, `description`, `variables`. Optional but strongly recommended (a template without a title cannot be saved). |
 | Title / description | `title: …`, `description: …` | Single line each. The value runs to the end of the line, colons inside are fine. |
 | Variables block | `variables:` then **indented** `NAME = expression` lines | One per line. The block ends at the first non-indented line. |
-| Section | `# Title` | Required before steps; a step before any `#` gets an implicit "Section 1". Text directly under `#` (before the first `##`) is **discarded**, except a `> minutes:` or `> optional:` line. |
+| Section | `# Title` | Required before steps; a step before any `#` gets an implicit "Section 1". Text directly under `#` (before the first `##`) is **discarded**, except a `> id:`, `> minutes:` or `> optional:` line. |
+| Stable id | `> id: k3x9a2bq` directly under `# Title` or `## [type] Title` | Written by every export; keep it when editing (4–32 letters and digits). It lets **Push latest version** move work with its section or step (§15). Leave it out on new sections and steps: saving gives them one, and gives a copied (duplicate) id a new one. Under a step it must be the line right after the heading; anywhere else it is body text. |
 | Time allocated | `> minutes: N` directly under `# Title` | Optional. Whole minutes, 1–600. See §11.1. |
-| Optional section | `> optional: true` directly under `# Title` | Left out of progress and not needed to finish (§11). JSON: `"optional": true`. In the Studio: the **Optional** box on the section. |
+| Optional section | `> optional: true` directly under `# Title` | Left out of progress and not needed to finish (§11). JSON: `"optional": true`. In the editor: the **Optional** box on the section. |
 | Step | `## [type] Title` | `[desk]`, `[computer]` or `[info]`; omitted → `desk`. Title is everything after the bracket. |
 | Body | Plain lines under `##` | Everything that is not a directive. Markdown. Fenced code (``` or ~~~) is copied verbatim — `#` and `>` inside a fence are not interpreted. |
 | Hint | `> hint: Label :: Text` | Further `> …` lines continue the text until a blank line or another directive. Label defaults to "Hint" if empty. |
@@ -189,7 +205,7 @@ Write **{{ SERIAL }}** on the label and attach it.
 | Capture | `> capture: NAME` | On either kind of checkpoint. Must follow the `> checkpoint:` line. |
 | Input placeholder | `> placeholder: text` | Grey example text in the answer box. Must follow the `> checkpoint:` line (ignored otherwise). |
 | Link | `[text](https://…)` | Opens in a new tab. Placeholders allowed in the URL. See §12. |
-| Image | `![alt](file-name.png "title")` | File name of a library image (upload in the Studio's **Image Library**). See §12. |
+| Image | `![alt](file-name.png "title")` | File name of a library image (upload in the editor's **Images** view). See §12. |
 | Literal `::` | `\::` | In hint labels/text and prompts. |
 | Literal `\|` | `\|` | In answers. |
 
@@ -207,7 +223,7 @@ Write **{{ SERIAL }}** on the label and attach it.
 ### 3.4 Round-trip guarantee
 
 Export → Markdown → Import produces an identical template (this is tested).
-So you can author in the Studio, export, keep the `.md` in version control,
+So you can author in the editor, export, keep the `.md` in version control,
 and re-import into another instance.
 
 ---
@@ -215,8 +231,8 @@ and re-import into another instance.
 ## 4. Variables and formulas
 
 Variables are **formulas evaluated per participant** when content is
-rendered. Declare them in the front matter (or the Studio's **Variables &
-Formulas** view). Each has a **name** and an **expression**.
+rendered. Declare them in the front matter (or the editor's **Variables**
+view). Each has a **name** and an **expression**.
 
 ### 4.1 Names
 
@@ -328,7 +344,7 @@ A placeholder may be:
 Rules:
 
 - **Every placeholder must resolve.** Saving is refused for an unknown name,
-  with the exact location. The Studio's Validation Audit lists the same problems.
+  with the exact location. The editor's **Audit** view lists the same problems as you type.
 - A **capture** is only known from the step **after** its checkpoint. Using it
   earlier (including in the body of the capturing step itself) is an error
   ("used before the checkpoint that captures it").
@@ -492,7 +508,8 @@ Rules:
   would accept only one string is rejected ("use an exact answer instead").
 - Masks are ≤ 120 characters. There is no regular-expression mode on
   purpose — masks are predictable and cannot be made to hang the server.
-- The Studio shows a generated example beside the mask as you type
+- The editor shows a generated example beside the mask as you type, and a box
+  to try answers against it
   (`AB12.CD34.EFAB` for `XXXX.XXXX.XXXX`); copy it into the placeholder.
 - Separators you want to be **required** must be escaped (`99\.99` requires
   the dot; `99.99` accepts `1234` too). Letters/digits used as literals are
@@ -561,7 +578,7 @@ Understanding delivery helps you place checkpoints well.
   reached, and only their own detail drawer shows the section they are
   looking at right now.
 - **Optional sections don't count.** Tick **Optional** on a section in the
-  Studio (Markdown: `> optional: true` under its `#` heading; JSON:
+  editor (Markdown: `> optional: true` under its `#` heading; JSON:
   `"optional": true`) and it is left out of "x / y sections", the progress
   percentage and completion. Participants still see it, can do it, and its
   checkpoints still gate what comes after it — it just isn't required. The
@@ -569,11 +586,16 @@ Understanding delivery helps you place checkpoints well.
   the title made a section optional, and upgrading turned those sections
   into ticked **Optional** boxes. An optional section is only shown as completed, for that participant and in
   the monitor's Sections panel, once they have opened it and cleared its
-  checkpoints: finishing the lab does not complete it.
+  checkpoints: finishing the lab does not complete it. Its **time is
+  counted** like any other section's, even when it is opened after the lab
+  is complete: in the participant drawer, the section's average, median,
+  fastest and slowest times, the participant's total time and the exports
+  (where its column is `time_s<N>_<title>_optional`). Views label it
+  **Optional**.
 - A participant counts as **complete** the moment every counting section is
-  cleared and they have reached the last one — their clock stops and the
-  monitor shows *Complete* even if they keep reviewing or carry on into a
-  wrap-up section. **Finish** then shows the completion screen; it is not
+  cleared and they have reached the last one — their clock stops (except in
+  optional sections, see above) and the monitor shows *Complete* even if
+  they keep reviewing or carry on into a wrap-up section. **Finish** then shows the completion screen; it is not
   required.
 - Participants can always navigate **back** to earlier sections to review;
   the stepper shows locked sections greyed out.
@@ -607,8 +629,7 @@ take. Any of these sets the same value:
 
 - Markdown: a `> minutes: N` line directly under the section's `#` heading.
 - JSON: `"minutes": N` on the section object (§18).
-- Template Studio (in the portal or offline): the minutes box in the
-  section's header bar.
+- The template editor: the **Minutes** box beside the section title.
 
 Whole minutes from 1 to 600. Leave it empty for no allocation. (Hours and
 minutes are only for a whole session's length, set when you launch it.)
@@ -665,7 +686,7 @@ also ends a running break. The export records `break_total_seconds`.
 
 **Compatibility.** Templates without `minutes` behave exactly as before. The
 `> minutes:` line sits where text has always been discarded, so older vLabs
-versions and older copies of the Studio simply ignore it.
+versions simply ignore it.
 
 ---
 
@@ -727,8 +748,9 @@ Reference: <https://docs.example/switch-cli>
 
 ### Images
 
-Images come from the instance's **image library** (**Image Library** in the
-Studio's sidebar: drop files onto it or browse). Reference a library image by its
+Images come from the instance's **image library** (the editor's **Images**
+view: drop files onto it or browse; the **Image…** menu above any text field
+inserts one). Reference a library image by its
 **file name** with standard Markdown image syntax:
 
 ```markdown
@@ -746,16 +768,16 @@ Connect the cable as shown:
   `images/` is ignored (so a `.md` written alongside an `images/` folder
   imports unchanged), matching is **case-insensitive**, and spaces or other
   odd characters in a name are turned into `-` on upload (`Rack Diagram
-  (v2).PNG` → `Rack-Diagram-v2.PNG`). **Copy Markdown** on
-  each library image copies a ready-made snippet.
+  (v2).PNG` → `Rack-Diagram-v2.PNG`). **Snippet** on
+  each library image copies a ready-made reference.
 - The alt text in `[…]` is read by screen readers and shown if the image
   can't load — make it describe the picture ("Rear of switch with console
   port circled"), not "image".
 - An optional `"title"` after the name becomes the hover tooltip.
 - **Saving is refused while a referenced image is missing** from the library
   (`Image "x.png" referenced in Section 2 · step 1 body is not in the image
-  library`). After a `.md` import the Studio's Image Library lists the missing
-  names; drop the files in and save.
+  library`). After a `.md` import the editor's **Images** view lists the
+  missing names; drop the files in and save.
 - The library is **shared across all templates** on an instance. Prefix names
   by course (`net-lab-rack.png`, `cam-unbox-label.jpg`) to avoid collisions.
   Uploading a file under an existing name asks before **replacing** it — a
@@ -835,7 +857,7 @@ problems at once. Locations read `Section N · step M <field>`.
 | `… checkpoint: "X" is not a valid variable name` | Capture names follow variable rules. |
 | `… checkpoint: variable name "X" is reserved` | Built-in or helper name. |
 | `… checkpoint: "X" is already a declared variable` / `already captured by Section …` | Pick another name. |
-| `Image "x.png" referenced in … is not in the image library — upload it first` | Upload the file (same name, folders ignored) in the Studio's Image Library, or fix the reference. |
+| `Image "x.png" referenced in … is not in the image library — upload it first` | Upload the file (same name, folders ignored) in the editor's **Images** view, or fix the reference. |
 | `Too many variables / sections / steps / hints / accepted answers` | Over a structural limit (§13). |
 | `Template is too large` | Over 900 kB — usually an embedded image. |
 
@@ -851,15 +873,20 @@ error: it is treated as **no checkpoint** and dropped. Watch for this when a
   they were launched with; the monitor shows "v N available".
 - **Push latest version** copies the new version into the live session.
   Participants reload within ~15 s. Every section and step has a hidden,
-  stable **id** (given when the template is saved; the Studio keeps it), so
+  stable **id** (given when the template is saved; the editor keeps it), so
   a participant's cleared checkpoints, hints, solutions and section times
   **move with their steps and sections** wherever you put them. Work on a
   step or section you deleted is dropped, which can move someone back.
-- Ids are kept in `.json` and `.zip` exports, but not in Markdown. A template
-  re-imported from Markdown (or reverted to a version saved before 1.17.0)
-  gets new ids, and the next push matches by position, as before 1.17.0:
-  text fixes are safe then, but inserting or reordering steps can move
-  participants forwards or backwards.
+- Ids are kept in `.json`, `.zip` and (since 1.20.0) Markdown exports, as a
+  `> id:` line under each heading (§3.2). A template rebuilt without them
+  (Markdown from before 1.20.0 with the lines removed, a template retyped
+  by hand, or a revert to a version saved before 1.17.0) gets new ids.
+- When the new version keeps **fewer than half** of the session's ids, the
+  push asks first: the monitor explains that work will be matched by
+  position, so answers and progress may move to another step, and pushes
+  only when you confirm (API: `409 LOW_ID_OVERLAP` with the overlap, then
+  `{ "allow_positional": true }`). Text fixes are safe then, but inserting
+  or reordering steps can move participants forwards or backwards.
 - Captured values are keyed by name, so renaming a capture orphans the
   stored value (participants would have to re-clear the checkpoint).
 - Archiving a template hides it from the launcher without affecting sessions;
@@ -875,7 +902,7 @@ Before you save or hand a template to someone else:
 - [ ] Every variable makes sense for seat 1 and for seat 100 (`100 +
       seat` → `.200`; does your subnet allow it? Pods of 4 → 25 pods?).
 - [ ] Every `{{ PLACEHOLDER }}` is declared, built-in, or a capture used
-      *after* its checkpoint (the Studio's Validation Audit is clean).
+      *after* its checkpoint (the editor's **Audit** view is clean).
 - [ ] Each section that should gate the next ends with a checkpoint; sections
       meant to be read freely have none.
 - [ ] Exact answers are discoverable, not printed earlier; alternatives cover
@@ -884,7 +911,7 @@ Before you save or hand a template to someone else:
       body states the real notation.
 - [ ] Steps with a solution have at least one hint (or you accept instant
       reveal).
-- [ ] Every `![…](name)` image is in the library (the Studio's Image Library
+- [ ] Every `![…](name)` image is in the library (the editor's **Images** view
       shows no "missing" notice); dynamic names have a file for every value.
 - [ ] Links point at addresses participants can actually reach from the
       classroom network.
@@ -1219,7 +1246,7 @@ What to leave as-is and what to hand in. Your tag was {{ ASSET }}.
 ## 18. JSON format
 
 JSON is the canonical, lossless form (**Export → JSON**). It is the same
-shape the Studio and the API use, so it is also what you would generate from
+shape the editor and the API use, so it is also what you would generate from
 another tool. Keys not listed are ignored on import; missing ones default.
 
 ```json

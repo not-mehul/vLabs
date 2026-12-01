@@ -49,6 +49,12 @@
  *   ## [info] Background
  *   Context only — no hints, solution or checkpoint.
  *
+ *   `> id: k3x9a2bq` directly under a `# ` or `## ` heading is that section's
+ *   or step's stable id (written by every export; see assignItemIds). Keeping
+ *   it lets a template edited as Markdown be pushed into a running session
+ *   without misfiling anyone's progress. Leave it out for new sections and
+ *   steps: saving gives them one, and repairs a duplicated one.
+ *
  *   `> minutes: N` directly under a `# ` heading allocates N minutes to that
  *   section (optional; drives the monitor's "over time" highlighting).
  *   `# ` starts a section, `## ` starts a step (optional [desk]/[computer]/[info]
@@ -66,7 +72,10 @@
  *   export → import are lossless.
  */
 
-import { normaliseTemplate } from './template-schema.js';
+import { normaliseTemplate, cleanItemId } from './template-schema.js';
+
+/** `> id: <id>` — a section's or step's stable id, directly under its heading. */
+const ID_RE = /^>\s*id\s*:\s*(\S*)\s*$/i;
 
 /* ------------------------------- Escaping -------------------------------- */
 
@@ -145,11 +154,13 @@ export function templateToMarkdown(input) {
 
   for (const section of tpl.content) {
     lines.push(`# ${section.title || 'Section'}`);
+    if (section.id) lines.push(`> id: ${section.id}`);
     if (section.minutes) lines.push(`> minutes: ${section.minutes}`);
     if (section.optional) lines.push('> optional: true');
     lines.push('');
     for (const step of section.steps) {
       lines.push(`## [${step.type}] ${step.title}`.trimEnd());
+      if (step.id) lines.push(`> id: ${step.id}`);
       if (step.body) {
         lines.push('');
         lines.push(step.body.trimEnd());
@@ -219,6 +230,8 @@ export function parseMarkdownTemplate(text) {
   // Blank lines that merely separate a directive from what follows are layout,
   // not body content; dropping them keeps export → import from growing gaps.
   let afterDirective = false;
+  // The step whose heading was the previous line: an `> id:` line there is its id.
+  let idTarget = null;
 
   const flushBody = () => {
     if (step) step.body = bodyLines.join('\n').trim();
@@ -263,6 +276,23 @@ export function parseMarkdownTemplate(text) {
     if (afterDirective && line.trim() === '') continue;
     afterDirective = false;
 
+    const idLine = ID_RE.exec(line);
+    const stepId = idTarget;
+    idTarget = null;
+    if (idLine && stepId) {
+      const id = cleanItemId(idLine[1]);
+      if (id) stepId.id = id;
+      afterDirective = true;
+      continue;
+    }
+    if (idLine && section && !step) {
+      // Between `# ` and the first `## `, like `> minutes:`.
+      const id = cleanItemId(idLine[1]);
+      if (id) section.id = id;
+      afterDirective = true;
+      continue;
+    }
+
     if (/^#\s+/.test(line)) {
       flushBody();
       step = null;
@@ -283,6 +313,7 @@ export function parseMarkdownTemplate(text) {
       }
       step = { type, title: heading.trim(), body: '', hints: [], solution: '', checkpoint: null };
       section.steps.push(step);
+      idTarget = step;
     } else if (/^>\s*minutes:/i.test(line) && section && !step) {
       // Time allocated to the section. Only between `# ` and the first `## `,
       // where text has always been discarded — inside a step the line is

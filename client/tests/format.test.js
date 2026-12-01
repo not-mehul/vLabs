@@ -157,3 +157,43 @@ test('attempts CSV is one row per submission with correct flag', () => {
   assert.match(lines[2], /abcd1234wxyz,yes$/);
   assert.equal(attemptsToCsv({}).trim().split('\n').length, 1, 'header only when empty');
 });
+
+test('participants CSV: an optional section keeps its time column, labelled _optional', () => {
+  const withOptional = {
+    ...doc,
+    sections: [...doc.sections, { number: 3, title: 'Bonus', optional: true }],
+    participants: doc.participants.map((p) => ({
+      ...p,
+      section_seconds: [...(p.section_seconds || [0, 0]), 120],
+    })),
+  };
+  const csv = participantsToCsv(withOptional).trim().split('\n');
+  const cols = csv[0].split(',');
+  const i = cols.indexOf('time_s3_bonus_optional');
+  assert.ok(i > 0, cols.join(','));
+  assert.equal(csv[1].split(',')[i], '120');
+});
+
+test('participants CSV lists name corrections in one cell', () => {
+  const renamed = {
+    ...doc,
+    participants: doc.participants.map((p, i) =>
+      i === 0
+        ? {
+            ...p,
+            name_changes: [
+              {
+                from: { first_name: 'Ada', last_name: 'Lovelase' },
+                to: { first_name: 'Ada', last_name: 'Lovelace' },
+                by: 'instructor',
+                at: '2026-11-17T10:00:00.000Z',
+              },
+            ],
+          }
+        : p,
+    ),
+  };
+  const csv = participantsToCsv(renamed);
+  assert.match(csv.split('\n')[0], /,last_name,name_changes,status,/);
+  assert.match(csv, /Ada Lovelase → Ada Lovelace \(instructor, 2026-11-17T10:00:00\.000Z\)/);
+});

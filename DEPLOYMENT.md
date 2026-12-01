@@ -36,6 +36,13 @@ partner, which reuses the same scripts on a small VPS.
   sure it can reach NTP (the facility router usually serves it; or
   `timedatectl set-ntp true` and allow UDP 123 out). On a fully offline LAN add
   an RTC module or set the clock after each boot (`sudo date -s "2026-10-01 09:00"`).
+  Since 1.20.0 vLabs helps: at boot it waits up to 90 s for NTP
+  (`systemd-time-wait-sync`, enabled by the installer); while the clock is not
+  synchronised the dashboard shows a banner and launching a session asks for
+  confirmation (API `409 CLOCK_UNSYNCED`); and when the clock jumps by more
+  than a minute (NTP catching up) running sessions' end times, open breaks and
+  section timers are shifted by the jump, so nobody loses time (logged as
+  `clock.jump`).
 
 ### 1.2 Decide how participants reach it
 
@@ -109,7 +116,9 @@ sudo /opt/vlabs/deploy/pi/install.sh
 The script asks for the hostname (`vlabs` → `https://vlabs.local`), optional
 extra names/IPs for the certificate, and whether to rename the Pi. It then:
 
-1. installs Node 22 (NodeSource), Caddy (official apt repo), Avahi and sqlite3;
+1. installs Node 22 (22.12 or later, from NodeSource), Caddy (official apt
+   repo), Avahi and sqlite3, and makes vLabs wait (at most 90 s) for network
+   time at boot (`systemd-time-wait-sync`);
 2. creates the `vlabs` system user, `/var/lib/vlabs` (data), `/srv/vlabs-public`
    (root certificate download), `/etc/vlabs/vlabs.env` with **generated**
    secrets and a generated first-login password (printed once, kept in the
@@ -169,11 +178,10 @@ matters to you.
 1. Open the address on your laptop → _Instructor sign in_ → `instructor` +
    the password printed by the installer (also in `/etc/vlabs/vlabs.env`).
 2. **Admin → Your password** (the banner nags until you do).
-3. Extra instructors: **Admin → Add an instructor** in the portal. Anyone
-   signed in can add an account, but only the **admin** account (the
-   bootstrap `instructor`, stored as such in the database; `instructors
-   list` marks it) can reset another instructor's password or remove an
-   account. Changing `SEED_INSTRUCTOR_USERNAME` later does not move the role.
+3. Extra instructors: **Admin → Add an instructor** in the portal. Only
+   the **admin** account (the bootstrap `instructor`, stored as such in the
+   database; `instructors list` marks it) can add an account, reset another
+   instructor's password or remove an account. Changing `SEED_INSTRUCTOR_USERNAME` later does not move the role.
    CLI fallback
    (e.g. if everyone is locked out):
    ```bash
@@ -270,7 +278,7 @@ afterwards with the two commands from §1.3.
 | "This name is already taking the exam on another device"                       | Exam seats are device-bound → monitor → student → **Move to another device**, then rejoin                                                                                                                  |
 | Phones can't reach the Pi but the laptop can                                   | Guest Wi-Fi client isolation → same VLAN, or the Pi hotspot                                                                                                                                                |
 | Countdown says "expired" immediately / wrong by hours; or cert "not yet valid" | Pi clock wrong (no NTP) → `timedatectl`, fix NTP or add an RTC                                                                                                                                             |
-| "Too many join attempts" for the whole class                                   | Wrong code typed en masse counts as failures (20 per IP / 5 min). Wait 5 min; double-check the code on the projector. (Caddy forwards real client IPs, so this is per device, not per NAT)                 |
+| "Too many failed attempts to join this session" for the whole class            | Failures to one room count per network + room (20 / 5 min); the monitor's failed-joins banner lists them. Press **Reset join limits** there. Wrong codes never block the right one (since 1.20.0).         |
 | `systemctl status vlabs` restarts in a loop with FATAL about secrets/password  | `/etc/vlabs/vlabs.env` edited with a short/placeholder secret → generate real ones (`openssl rand -hex 32`)                                                                                                |
 | 502 from Caddy                                                                 | Node not up → `journalctl -u vlabs -n 50`; `curl http://127.0.0.1:4000/api/health`                                                                                                                         |
 | `update.sh` says "not a fast-forward"                                          | Local edits on the Pi → `git stash` or commit them, re-run                                                                                                                                                 |

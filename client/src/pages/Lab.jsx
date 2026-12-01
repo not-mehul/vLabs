@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { api, ApiError, participantSession, clockOffset } from '../api.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import StepCard from '../components/StepCard.jsx';
@@ -43,6 +43,8 @@ export default function Lab() {
   const clearedRef = useRef(null);
   // Seat number at the last poll: the instructor may change it (new values).
   const seatRef = useRef(null);
+  // Name at the last poll: the instructor may correct it (formulas using it change).
+  const nameRef = useRef(null);
   const remaining = useCountdown(liveExpiry || data?.expires_at || session?.expires_at, {
     offsetMs,
   });
@@ -62,9 +64,10 @@ export default function Lab() {
       setError('');
       // Keep the persisted session's expiry fresh so resume shows the right time.
       participantSession.set({
+        ...resumed,
         token,
         seatNumber: res.seat_number ?? seatNumber,
-        name,
+        name: res.first_name ? `${res.first_name} ${res.last_name}` : name,
         session: { ...session, expires_at: res.expires_at, section_count: res.total_sections },
       });
       const lastIndex = Math.max(res.total_sections - 1, 0);
@@ -113,9 +116,13 @@ export default function Lab() {
       clearedRef.current = cleared ?? null;
       const reseated = seatRef.current !== null && res.seat_number !== seatRef.current;
       seatRef.current = res.seat_number ?? null;
+      const fullName = `${res.first_name ?? ''} ${res.last_name ?? ''}`.trim();
+      const renamed = nameRef.current !== null && fullName !== nameRef.current;
+      nameRef.current = fullName;
       if (
         unlocked ||
         reseated ||
+        renamed ||
         (versionRef.current !== null && res.template_version !== versionRef.current)
       ) {
         load();

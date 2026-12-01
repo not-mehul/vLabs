@@ -21,7 +21,7 @@ import {
 import { isOptionalSection } from '../../../shared/lab-progress.js';
 import { visitedSections } from './labProgress.js';
 import { seatExam, seatItem } from './examSeat.js';
-import { jsonObject } from './json.js';
+import { jsonArray, jsonObject } from './json.js';
 
 /**
  * Instructor-side grading for EXAM sessions: per-participant scores, the
@@ -199,6 +199,8 @@ export function examParticipantView(
     joined_at: p.joined_at,
     last_seen_at: p.last_seen_at,
     seconds_since_seen: secondsSinceSeen,
+    // Names corrected by an instructor: [{ from, to, by, at }].
+    name_changes: jsonArray(p.name_log),
   };
 }
 
@@ -221,6 +223,8 @@ export function examParticipantDetail(p, content, breaks = [], variables = []) {
       seconds: view.section_seconds[i] || 0,
       minutes: sec.minutes || null,
       current: !view.submitted && p.current_section === i,
+      // Not counted in progress, but its time is (as everywhere).
+      optional: !isSubmitSection(sec) && isOptionalSection(sec),
       done: view.sections_done[i],
     })),
     questions: graded.map((g, i) => {

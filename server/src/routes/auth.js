@@ -55,8 +55,8 @@ const q = {
  * instructor (migration 13 / the seeder). Stored, not worked out from
  * SEED_INSTRUCTOR_USERNAME: that used to let anyone take the role by creating
  * an account under a newly configured seed name. The oldest account stands in
- * only if no account is flagged. Only the admin can reset or remove other
- * instructors' accounts; anyone can add one or change their own password.
+ * only if no account is flagged. Only the admin can add, reset or remove
+ * instructors' accounts; everyone can change their own password.
  */
 function adminId() {
   return (q.admin.get() || q.firstId.get())?.id ?? null;
@@ -172,9 +172,11 @@ router.put(
 /*  Instructor accounts                                                       */
 /* -------------------------------------------------------------------------- */
 /*
- * Any signed-in instructor may add an account (Admin → Add an instructor, or
- * the Pi's command-line tool); only the admin resets or removes other
- * accounts (requireAdmin).
+ * Only the admin adds, resets or removes accounts (requireAdmin): in the
+ * portal (Admin → Add an instructor) or with the Pi's command-line tool,
+ * which writes the database directly as the service user. Any instructor
+ * could add accounts before 1.20.0, so one leaked password let an outsider
+ * mint themselves a lasting account of their own.
  */
 
 /** GET /api/auth/instructors — every account with its session counts. */
@@ -198,13 +200,14 @@ router.get('/instructors', requireInstructor, (req, res) => {
 /**
  * POST /api/auth/instructors
  * Body: { username, password? }
- * Creates an instructor. With no password a temporary one is generated and
+ * Admin only (403 ADMIN_ONLY otherwise). Creates an instructor. With no password a temporary one is generated and
  * returned ONCE. The new account is asked to change it at first sign-in.
  */
 router.post(
   '/instructors',
   requireInstructor,
   asyncHandler(async (req, res) => {
+    requireAdmin(req);
     const actor = req.instructor;
     const username = String(req.body?.username ?? '').trim();
     if (!isValidUsername(username)) throw httpError(400, USERNAME_RULE);

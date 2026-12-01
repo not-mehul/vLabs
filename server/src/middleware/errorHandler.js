@@ -9,7 +9,10 @@ export function notFound(req, res) {
 /** Centralised error handler. Hides internals in production. */
 // eslint-disable-next-line no-unused-vars -- Express identifies this by arity.
 export function errorHandler(err, req, res, next) {
-  let status = err.status || err.statusCode || 500;
+  let status = Number(err.status || err.statusCode) || 500;
+  // Express 5's res.status() throws on anything but an integer 100–999; an
+  // odd value from a library error must still produce a response.
+  if (!Number.isInteger(status) || status < 400 || status > 599) status = 500;
   let message = err.message || 'Internal server error';
 
   // body-parser errors carry a `type`; give them friendly, non-leaky messages.
@@ -33,6 +36,10 @@ export function errorHandler(err, req, res, next) {
   // The image already in the library on a 409 IMAGE_EXISTS (the editor asks
   // before replacing it, naming the templates that use it).
   if (err.existing && status < 500) body.existing = err.existing;
+  // Failed joins: attempts left before this network is refused (join page).
+  if (Number.isInteger(err.attemptsLeft) && status < 500) body.attempts_left = err.attemptsLeft;
+  // How many of a session's ids a push keeps, on a 409 LOW_ID_OVERLAP.
+  if (err.overlap && status < 500) body.overlap = err.overlap;
   res.status(status).json(body);
 }
 

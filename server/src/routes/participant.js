@@ -2,13 +2,14 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db/index.js';
 import { requireParticipant } from '../middleware/auth.js';
+import { checkpointLimiter, contentLimiter, actionLimiter } from '../middleware/rateLimit.js';
 import {
-  joinFailLimiter,
+  attemptsLeft,
   joinFloodLimiter,
-  checkpointLimiter,
-  contentLimiter,
-  actionLimiter,
-} from '../middleware/rateLimit.js';
+  joinRoomLimiter,
+  joinScanLimiter,
+  trackJoinFailures,
+} from '../middleware/joinLimits.js';
 import { httpError } from '../middleware/errorHandler.js';
 import { signParticipantToken } from '../lib/tokens.js';
 import { nowIso, parseUtc } from '../lib/time.js';
@@ -16,10 +17,13 @@ import { log } from '../lib/logger.js';
 import { imageUrlMap } from '../lib/images.js';
 import { nextSeatNumber } from '../lib/seatSource.js';
 import { labProgress } from '../lib/labProgress.js';
+import { cleanName, nameKey as nameKeyOf, nameProblem } from '../lib/names.js';
+import { isOptionalSection } from '../../../shared/lab-progress.js';
 import { breaksOf, currentBreak, closeOpenVisit } from '../lib/sectionTiming.js';
-import { completeLabSeat } from '../lib/sessionLifecycle.js';
+import { labCompletion, logLabCompletion } from '../lib/sessionLifecycle.js';
+import { updateParticipant } from '../lib/participantUpdate.js';
 import { jsonArray, jsonObject } from '../lib/json.js';
-import { freshSeat, noStore, touchSeat } from '../lib/seatRequest.js';
+import { noStore, touchSeat } from '../lib/seatRequest.js';
 import { seatContext } from '../lib/seatContext.js';
 import {
   matchCheckpoint,
@@ -51,25 +55,6 @@ const q = {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ),
   setResume: db.prepare('UPDATE participants SET resume_hash = ? WHERE id = ?'),
-  setCheckpoints: db.prepare(
-    `UPDATE participants
-        SET completed_checkpoints = ?, captured_values = ?, checkpoint_log = ?, last_seen_at = ?
-      WHERE id = ?`,
-  ),
-  logAttempt: db.prepare(
-    'UPDATE participants SET checkpoint_log = ?, last_seen_at = ? WHERE id = ?',
-  ),
-  setSection: db.prepare(
-    `UPDATE participants
-        SET current_section = ?, max_section = MAX(max_section, ?),
-            section_times = ?, section_entered_at = ?, last_seen_at = ?
-      WHERE id = ?`,
-  ),
-  setHints: db.prepare('UPDATE participants SET hints_taken = ?, last_seen_at = ? WHERE id = ?'),
-  setRevealed: db.prepare(
-    'UPDATE participants SET revealed_solutions = ?, last_seen_at = ? WHERE id = ?',
-  ),
-  finish: db.prepare('UPDATE participants SET finished_at = ?, last_seen_at = ? WHERE id = ?'),
 };
 
 /**
@@ -110,13 +95,6 @@ function contextFor(p, variables) {
     images: imageUrlMap(),
   });
 }
-
-/** Names as typed, one Unicode form (so "José" matches however it was typed), spaces collapsed. */
-const cleanName = (v) =>
-  String(v || '')
-    .normalize('NFC')
-    .trim()
-    .replace(/\s+/g, ' ');
 
 /** 400/403 unless (section, step) exists and is reachable for this seat. */
 function requireReachableStep(sections, si, sti, completed) {
@@ -190,19 +168,15 @@ const registerParticipant = db.transaction((session, firstName, lastName, nameKe
  * back in. Returns a participant token plus lightweight session metadata —
  * never the manual body.
  */
-router.post('/join', joinFloodLimiter, joinFailLimiter, (req, res) => {
+function join(req, res) {
   const roomCode = String(req.body?.room_code || '').trim();
   const firstName = cleanName(req.body?.first_name);
   const lastName = cleanName(req.body?.last_name);
   if (!/^\d{6}$/.test(roomCode)) {
     throw httpError(400, 'Enter a valid 6-digit room code');
   }
-  if (!firstName || firstName.length > 60) {
-    throw httpError(400, 'Enter your first name');
-  }
-  if (!lastName || lastName.length > 60) {
-    throw httpError(400, 'Enter your last name');
-  }
+  const problem = nameProblem(firstName, lastName);
+  if (problem) throw httpError(400, problem);
 
   const session = q.sessionByCode.get(roomCode);
   // Uniform error for "wrong code" vs "expired" to avoid leaking which codes
@@ -211,7 +185,7 @@ router.post('/join', joinFloodLimiter, joinFailLimiter, (req, res) => {
     throw httpError(401, 'Invalid or expired room code');
   }
 
-  const nameKey = `${firstName} ${lastName}`.toLowerCase();
+  const nameKey = nameKeyOf(firstName, lastName);
   const resumeKeyIn =
     typeof req.body?.resume_key === 'string' ? req.body.resume_key.slice(0, 100) : '';
   let registered;
@@ -250,7 +224,24 @@ router.post('/join', joinFloodLimiter, joinFailLimiter, (req, res) => {
       template_version: session.template_version,
     },
   });
-});
+}
+
+router.post(
+  '/join',
+  trackJoinFailures,
+  joinFloodLimiter,
+  joinRoomLimiter,
+  joinScanLimiter,
+  (req, res) => {
+    try {
+      join(req, res);
+    } catch (err) {
+      // How many more failures this network may make (the join page warns).
+      if (err.status >= 400 && err.status < 500) err.attemptsLeft = attemptsLeft(req);
+      throw err;
+    }
+  },
+);
 
 /* -------------------------------------------------------------------------- */
 /*  Everything below requires a live seat. Per-seat rate limiters are mounted */
@@ -362,7 +353,6 @@ router.get('/content', contentLimiter, (req, res) => {
  * stored so later steps can reference it as {{ NAME }}.
  */
 router.post('/checkpoint', checkpointLimiter, (req, res) => {
-  const p = freshSeat(req);
   const si = parseIndex(req.body?.section_index);
   const sti = parseIndex(req.body?.step_index);
   const answer = req.body?.answer;
@@ -371,62 +361,67 @@ router.post('/checkpoint', checkpointLimiter, (req, res) => {
   }
 
   const { sections, variables } = loadManual(req.session);
-  const completed = completedSetOf(p);
-  const step = requireReachableStep(sections, si, sti, completed);
-  if (!stepHasCheckpoint(step)) throw httpError(400, 'This step has no checkpoint');
-
-  const context = contextFor(p, variables);
+  const breaks = breaksOf(req.session);
   const key = checkpointKey(si, sti);
   const now = nowIso();
-  // Already cleared? Idempotent success; don't log a duplicate attempt.
-  if (completed.has(key)) {
-    noStore(res);
-    return res.json({
-      correct: true,
-      section_cleared: isSectionCleared(sections[si], si, completed),
-      unlocked_section: computeUnlockedSection(sections, completed),
-    });
-  }
-  const { ok, value } = matchCheckpoint(step, context, answer);
-
-  // Attempt log for the instructor's per-participant view (what was typed,
-  // right or wrong). Bounded length; the text is capped too.
-  const entries = jsonArray(p.checkpoint_log);
-  entries.push({ k: key, a: answer.trim().slice(0, 200), ok: ok ? 1 : 0, at: now });
-  const trimmed = entries.slice(-MAX_LOG);
+  let completed;
+  let outcome; // 'already' | 'wrong' | 'cleared'
+  // Read, check and record in one transaction (lib/participantUpdate.js).
+  const { row: p } = updateParticipant(req.participant.id, (seat) => {
+    completed = completedSetOf(seat);
+    const step = requireReachableStep(sections, si, sti, completed);
+    if (!stepHasCheckpoint(step)) throw httpError(400, 'This step has no checkpoint');
+    // Already cleared? Idempotent success; don't log a duplicate attempt.
+    if (completed.has(key)) {
+      outcome = 'already';
+      return null;
+    }
+    const { ok, value } = matchCheckpoint(step, contextFor(seat, variables), answer);
+    // Attempt log for the instructor's per-participant view (what was typed,
+    // right or wrong). Bounded length; the text is capped too.
+    const entries = jsonArray(seat.checkpoint_log);
+    entries.push({ k: key, a: answer.trim().slice(0, 200), ok: ok ? 1 : 0, at: now });
+    const checkpoint_log = entries.slice(-MAX_LOG);
+    if (!ok) {
+      outcome = 'wrong';
+      return { checkpoint_log, last_seen_at: now };
+    }
+    outcome = 'cleared';
+    completed.add(key);
+    const captured = jsonObject(seat.captured_values);
+    if (step.checkpoint.capture && value !== null) captured[step.checkpoint.capture] = value;
+    const patch = {
+      completed_checkpoints: [...completed],
+      captured_values: captured,
+      checkpoint_log,
+      last_seen_at: now,
+    };
+    // Clearing the last checkpoint completes the lab, in the same write.
+    if (labProgress(sections, seat, completed, si).complete) {
+      Object.assign(patch, labCompletion(seat, now, breaks));
+    }
+    return patch;
+  });
 
   noStore(res);
-  if (!ok) {
-    q.logAttempt.run(JSON.stringify(trimmed), now, p.id);
+  if (outcome === 'wrong') {
     log.debug('checkpoint.wrong', { participant: p.id, section: si, step: sti });
     return res.status(200).json({ correct: false });
   }
-
-  completed.add(key);
-  const captured = jsonObject(p.captured_values);
-  if (step.checkpoint.capture && value !== null) captured[step.checkpoint.capture] = value;
-  q.setCheckpoints.run(
-    JSON.stringify([...completed]),
-    JSON.stringify(captured),
-    JSON.stringify(trimmed),
-    now,
-    p.id,
-  );
+  const body = {
+    correct: true,
+    section_cleared: isSectionCleared(sections[si], si, completed),
+    unlocked_section: computeUnlockedSection(sections, completed),
+  };
+  if (outcome === 'already') return res.json(body);
   log.info('checkpoint.cleared', {
     participant: p.id,
     session: req.session.id,
     section: si,
     step: sti,
   });
-  if (labProgress(sections, p, completed, si).complete) {
-    completeLabSeat(p, now, breaksOf(req.session));
-  }
-  res.json({
-    correct: true,
-    section_cleared: isSectionCleared(sections[si], si, completed),
-    unlocked_section: computeUnlockedSection(sections, completed),
-    completed: Boolean(p.completed_at),
-  });
+  if (p.completed_at === now) logLabCompletion(p);
+  res.json({ ...body, completed: Boolean(p.completed_at) });
 });
 
 /**
@@ -436,31 +431,47 @@ router.post('/checkpoint', checkpointLimiter, (req, res) => {
  * time-on-section and section distribution).
  */
 router.post('/progress', actionLimiter, (req, res) => {
-  const p = freshSeat(req);
   const si = parseIndex(req.body?.section_index);
   const { sections } = loadManual(req.session);
   if (Number.isNaN(si) || si >= sections.length) throw httpError(400, 'Invalid section index');
-  const completed = completedSetOf(p);
-  if (si > computeUnlockedSection(sections, completed)) throw httpError(403, 'Section is locked');
-
+  const breaks = breaksOf(req.session);
   const now = nowIso();
-  if (si !== p.current_section) {
-    // Close the visit to the section being left (time-per-section analytics),
-    // then move. max_section is a monotonic high-water mark so progress never
-    // drops when a participant navigates back to review an earlier section.
-    // Once complete the clock is frozen: later visits are not accumulated.
-    const times = p.completed_at
-      ? jsonObject(p.section_times)
-      : closeOpenVisit(p, now, breaksOf(req.session));
-    q.setSection.run(si, si, JSON.stringify(times), now, now, p.id);
-    p.current_section = si;
-    p.section_entered_at = now;
-    p.max_section = Math.max(p.max_section, si);
-  } else {
-    touchSeat(p.id, now);
-  }
-  // Reaching a checkpoint-free last counting section is what completes such a manual.
-  if (labProgress(sections, p, completed).complete) completeLabSeat(p, now, breaksOf(req.session));
+  let moved = false;
+  const { row: p } = updateParticipant(req.participant.id, (seat) => {
+    const completed = completedSetOf(seat);
+    if (si > computeUnlockedSection(sections, completed)) {
+      throw httpError(403, 'Section is locked');
+    }
+    const patch = {};
+    let next = seat;
+    if (si !== seat.current_section) {
+      // Close the visit to the section being left (time-per-section
+      // analytics), then move. max_section is a monotonic high-water mark so
+      // progress never drops when a participant navigates back to review an
+      // earlier section. Once complete the clock is frozen — except in
+      // optional sections, which are often opened only after completing the
+      // lab and whose time the monitor must still show.
+      const keepsCounting = !seat.completed_at || isOptionalSection(sections[seat.current_section]);
+      Object.assign(patch, {
+        section_times: keepsCounting
+          ? closeOpenVisit(seat, now, breaks)
+          : jsonObject(seat.section_times),
+        current_section: si,
+        max_section: Math.max(seat.max_section, si),
+        section_entered_at: now,
+        last_seen_at: now,
+      });
+      next = { ...seat, ...patch, section_times: JSON.stringify(patch.section_times) };
+      moved = true;
+    }
+    // Reaching a checkpoint-free last counting section is what completes such a manual.
+    if (labProgress(sections, next, completed).complete) {
+      Object.assign(patch, labCompletion(next, now, breaks));
+    }
+    return Object.keys(patch).length ? patch : null;
+  });
+  if (!moved) touchSeat(p.id, now);
+  if (p.completed_at === now) logLabCompletion(p);
   res.json({ current_section: si, completed: Boolean(p.completed_at) });
 });
 
@@ -472,20 +483,22 @@ router.post('/progress', actionLimiter, (req, res) => {
  * gate every other participant action applies.
  */
 router.post('/hint', actionLimiter, (req, res) => {
-  const p = freshSeat(req);
   const si = parseIndex(req.body?.section_index);
   const sti = parseIndex(req.body?.step_index);
   const hi = parseIndex(req.body?.hint_index);
   const { sections } = loadManual(req.session);
-  const completed = completedSetOf(p);
-  const step = requireReachableStep(sections, si, sti, completed);
-  if (Number.isNaN(hi) || !step.hints || hi >= step.hints.length) {
-    throw httpError(400, 'Invalid hint');
-  }
-  const taken = new Set(jsonArray(p.hints_taken));
-  taken.add(`${si}.${sti}.${hi}`);
-  q.setHints.run(JSON.stringify([...taken]), nowIso(), p.id);
-  res.json({ ok: true, hints_taken: taken.size });
+  let size = 0;
+  updateParticipant(req.participant.id, (seat) => {
+    const step = requireReachableStep(sections, si, sti, completedSetOf(seat));
+    if (Number.isNaN(hi) || !step.hints || hi >= step.hints.length) {
+      throw httpError(400, 'Invalid hint');
+    }
+    const taken = new Set(jsonArray(seat.hints_taken));
+    taken.add(`${si}.${sti}.${hi}`);
+    size = taken.size;
+    return { hints_taken: [...taken], last_seen_at: nowIso() };
+  });
+  res.json({ ok: true, hints_taken: size });
 });
 
 /**
@@ -496,21 +509,20 @@ router.post('/hint', actionLimiter, (req, res) => {
  * Until then the solution never leaves the server.
  */
 router.post('/solution', contentLimiter, (req, res) => {
-  const p = freshSeat(req);
   const si = parseIndex(req.body?.section_index);
   const sti = parseIndex(req.body?.step_index);
   const { sections, variables } = loadManual(req.session);
-  const completed = completedSetOf(p);
-  const step = requireReachableStep(sections, si, sti, completed);
-  if (!step.solution) throw httpError(404, 'No solution authored for this step');
-
-  const taken = new Set(jsonArray(p.hints_taken));
-  const allTaken = (step.hints || []).every((_, hi) => taken.has(`${si}.${sti}.${hi}`));
-  if (!allTaken) throw httpError(403, 'Open all hints before revealing the solution');
-
-  const revealed = new Set(jsonArray(p.revealed_solutions));
-  revealed.add(`${si}.${sti}`);
-  q.setRevealed.run(JSON.stringify([...revealed]), nowIso(), p.id);
+  let step;
+  const { row: p } = updateParticipant(req.participant.id, (seat) => {
+    step = requireReachableStep(sections, si, sti, completedSetOf(seat));
+    if (!step.solution) throw httpError(404, 'No solution authored for this step');
+    const taken = new Set(jsonArray(seat.hints_taken));
+    const allTaken = (step.hints || []).every((_, hi) => taken.has(`${si}.${sti}.${hi}`));
+    if (!allTaken) throw httpError(403, 'Open all hints before revealing the solution');
+    const revealed = new Set(jsonArray(seat.revealed_solutions));
+    revealed.add(`${si}.${sti}`);
+    return { revealed_solutions: [...revealed], last_seen_at: nowIso() };
+  });
 
   const context = contextFor(p, variables);
   const solution = injectVariables(String(step.solution), context);
@@ -531,20 +543,24 @@ router.post('/solution', contentLimiter, (req, res) => {
  * completion screen and the instructor "finished" status.
  */
 router.post('/finish', actionLimiter, (req, res) => {
-  const p = freshSeat(req);
   const { sections } = loadManual(req.session);
-  const completed = completedSetOf(p);
-  // Require genuine completion: every counting section cleared and reached.
-  if (!labProgress(sections, p, completed).complete) {
-    throw httpError(400, 'Lab is not complete yet');
-  }
-
+  const breaks = breaksOf(req.session);
   const now = nowIso();
-  completeLabSeat(p, now, breaksOf(req.session));
-  if (!p.finished_at) {
-    q.finish.run(now, now, p.id);
+  let wasFinished = false;
+  const { row: p } = updateParticipant(req.participant.id, (seat) => {
+    // Require genuine completion: every counting section cleared and reached.
+    if (!labProgress(sections, seat, completedSetOf(seat)).complete) {
+      throw httpError(400, 'Lab is not complete yet');
+    }
+    wasFinished = Boolean(seat.finished_at);
+    return {
+      ...labCompletion(seat, now, breaks),
+      ...(wasFinished ? {} : { finished_at: now, last_seen_at: now }),
+    };
+  });
+  if (p.completed_at === now) logLabCompletion(p);
+  if (!wasFinished)
     log.info('participant.finished', { participant: p.id, session: req.session.id });
-  }
   res.json({ finished: true });
 });
 
@@ -573,8 +589,12 @@ router.get('/status', contentLimiter, (req, res) => {
     template_version: req.session.template_version,
     // Labs: the instructor can unlock a checkpoint; a change reloads the manual.
     checkpoints_cleared: completedSetOf(p).size,
-    // The instructor can change the seat (and so its values) mid-session.
+    // The instructor can change the seat (and so its values) mid-session…
     seat_number: p.seat_number,
+    // …or correct the name (formulas using first_name / last_name change):
+    // a change reloads the page.
+    first_name: p.first_name,
+    last_name: p.last_name,
   });
 });
 

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import config from './config.js';
 import db from './db/index.js';
 import { requestLogger } from './lib/logger.js';
+import { checkClockJump } from './lib/clock.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.js';
@@ -22,7 +23,13 @@ import serverRoutes from './routes/server.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const healthCheck = db.prepare('SELECT 1 AS ok');
 
-export function createApp() {
+/**
+ * @param {{ clientDist?: string }} [opts] clientDist: the built SPA to serve
+ *   (tests point it at a fixture).
+ */
+export function createApp({
+  clientDist = path.resolve(__dirname, '..', '..', 'client', 'dist'),
+} = {}) {
   const app = express();
 
   // Which proxy hops to trust for X-Forwarded-For. Comes from TRUST_PROXY so
@@ -55,13 +62,16 @@ export function createApp() {
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'none'"],
-          // 'self': the template editor frames vLabs Template Studio (/studio/).
-          frameAncestors: ["'self'"],
+          // Nothing frames vLabs any more (the template editor is native since
+          // 1.20.0; it used to frame the Studio): no clickjacking surface at all.
+          frameAncestors: ["'none'"],
           formAction: ["'self'"],
           upgradeInsecureRequests: config.plainHttp ? null : [],
         },
       },
       ...(config.plainHttp ? { strictTransportSecurity: false } : {}),
+      // Older browsers' equivalent of frame-ancestors 'none'.
+      xFrameOptions: { action: 'deny' },
       // Content is delivered as JSON to the DOM only; discourage embedding.
       crossOriginResourcePolicy: { policy: 'same-origin' },
       referrerPolicy: { policy: 'no-referrer' },
@@ -84,6 +94,14 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
 
   app.use(requestLogger());
+
+  // Before anything reads the time: if the clock jumped since the last check,
+  // active sessions are shifted first (lib/clock.js), so no request sees a
+  // session as expired (or extended) by the jump.
+  app.use((req, res, next) => {
+    checkClockJump();
+    next();
+  });
 
   // Health check (unauthenticated, unlimited) for systemd/Caddy/monitoring.
   // Touches the database so a wedged/locked SQLite file is reported as down.
@@ -114,7 +132,6 @@ export function createApp() {
 
   // In production, serve the built SPA and fall back to index.html for client
   // routing. In development the Vite dev server handles the frontend instead.
-  const clientDist = path.resolve(__dirname, '..', '..', 'client', 'dist');
   if (fs.existsSync(clientDist)) {
     app.use(
       express.static(clientDist, {
@@ -134,7 +151,9 @@ export function createApp() {
         },
       }),
     );
-    app.get(/^(?!\/api).*/, (req, res) => {
+    // Express 5 path syntax: a named wildcard ('/{*splat}' also matches '/').
+    app.get('/{*splat}', (req, res, next) => {
+      if (req.path === '/api' || req.path.startsWith('/api/')) return next();
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(clientDist, 'index.html'));
     });

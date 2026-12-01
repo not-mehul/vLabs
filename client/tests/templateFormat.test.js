@@ -10,7 +10,11 @@ import {
   templateToMarkdown,
   templateToJson,
 } from '../../shared/template-format.js';
-import { normaliseTemplate, findUnknownPlaceholders } from '../../shared/template-schema.js';
+import {
+  normaliseTemplate,
+  findUnknownPlaceholders,
+  assignItemIds,
+} from '../../shared/template-schema.js';
 import { SAMPLE_MARKDOWN } from './fixtures.js';
 
 /** JSON import as the Studio does it: parse, then the shared normaliser. */
@@ -69,14 +73,50 @@ const FULL = normaliseTemplate({
   ],
 });
 
-test('markdown export → import is lossless', () => {
-  const md = templateToMarkdown(FULL);
-  const back = parseMarkdownTemplate(md);
-  assert.deepEqual(back, FULL);
+/** FULL as saved: every section and step carries a stable id. */
+const SAVED = normaliseTemplate({
+  ...FULL,
+  content: assignItemIds(structuredClone(FULL.content), (sec) => sec.steps),
 });
 
-test('json export → import is lossless', () => {
+test('markdown export → import is lossless, stable ids included', () => {
+  assert.deepEqual(parseMarkdownTemplate(templateToMarkdown(FULL)), FULL);
+  const md = templateToMarkdown(SAVED);
+  assert.match(md, /^# Section 1 · Setup\n> id: [a-z0-9]{10}\n/m);
+  assert.match(md, /^## \[desk\] Cable\n> id: [a-z0-9]{10}\n/m);
+  const back = parseMarkdownTemplate(md);
+  assert.deepEqual(back, SAVED);
+  assert.equal(back.content[0].steps[1].id, SAVED.content[0].steps[1].id);
+});
+
+test('json export → import is lossless, stable ids included', () => {
   assert.deepEqual(fromJson(templateToJson(FULL)), FULL);
+  assert.deepEqual(fromJson(templateToJson(SAVED)), SAVED);
+});
+
+test('`> id:` lines: kept under headings, invalid ones dropped, elsewhere body text', () => {
+  const md = [
+    '# One',
+    '> minutes: 10',
+    '> id: sec00001',
+    '',
+    '## [desk] First',
+    '> id: step0001',
+    '',
+    'Body text.',
+    '> id: notanid1',
+    '',
+    '## [info] Second',
+    '> id: bad id with spaces',
+    'More.',
+  ].join('\n');
+  const t = parseMarkdownTemplate(md);
+  assert.equal(t.content[0].id, 'sec00001');
+  assert.equal(t.content[0].minutes, 10);
+  assert.equal(t.content[0].steps[0].id, 'step0001');
+  // Not directly under the heading: an ordinary quoted line of the body.
+  assert.match(t.content[0].steps[0].body, /> id: notanid1/);
+  assert.equal(t.content[0].steps[1].id, undefined);
 });
 
 test('fenced code blocks are not interpreted as headings or directives', () => {

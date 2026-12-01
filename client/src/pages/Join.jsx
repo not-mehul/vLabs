@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router';
 import { api, ApiError, participantSession } from '../api.js';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import Icon from '../components/Icon.jsx';
@@ -59,12 +59,20 @@ export default function Join() {
         token: res.token,
         seatNumber: res.seat_number,
         name: `${res.first_name} ${res.last_name}`,
+        // Exams: the seat's device key is filed under room code + name.
+        roomCode,
         session: res.session,
       };
       participantSession.set(session);
       navigate(res.session?.kind === 'exam' ? '/exam' : '/lab', { replace: true, state: session });
     } catch (err) {
-      setError(err.message || 'Could not join. Check your code and name.');
+      // Close to a join limit (a class behind one network shares it): say so.
+      const left = err.data?.attempts_left;
+      const warning =
+        Number.isInteger(left) && left > 0 && left <= 5
+          ? ` ${left} attempt${left === 1 ? '' : 's'} left from this network.`
+          : '';
+      setError((err.message || 'Could not join. Check your code and name.') + warning);
       setBusy(false);
     }
   }

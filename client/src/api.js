@@ -14,11 +14,14 @@ const PARTICIPANT_KEY = 'vlabs.participant.session';
 const RESUME_KEYS = 'vlabs.resume';
 
 export class ApiError extends Error {
-  constructor(message, status, code, details) {
+  constructor(message, status, code, details, data) {
     super(message);
     this.status = status;
     this.code = code;
     this.details = details;
+    // The whole error body, for errors that carry more (e.g. `overlap` on a
+    // 409 LOW_ID_OVERLAP).
+    this.data = data;
   }
 }
 
@@ -56,6 +59,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
       res.status,
       data && data.code,
       data && data.details,
+      data,
     );
   }
   return data;
@@ -131,6 +135,18 @@ export const resumeKeys = {
       /* storage unavailable: the seat can still be released by the instructor */
     }
   },
+  /**
+   * The instructor corrected the name of this device's seat: keep its key
+   * under the new name, so rejoining with it on this device still resumes.
+   */
+  rename(roomCode, from, to) {
+    try {
+      const old = this.get(roomCode, from.first_name, from.last_name);
+      if (old) this.set(roomCode, to.first_name, to.last_name, old);
+    } catch {
+      /* the instructor can still release the seat */
+    }
+  },
 };
 
 /**
@@ -156,7 +172,7 @@ export const api = {
   /* ---------------------------- Instructor accounts ------------------------ */
 
   listInstructors: (token) => request('/auth/instructors', { token }),
-  /** Create an instructor (signed in; Admin → Add an instructor). */
+  /** Create an instructor (admin only; Admin → Add an instructor). */
   createInstructor: (token, { username, password }) =>
     request('/auth/instructors', {
       method: 'POST',
@@ -191,10 +207,19 @@ export const api = {
     request(`/sessions${all ? '?scope=all' : ''}`, { token }),
   getSession: (token, id) => request(`/sessions/${id}`, { token }),
   createSession: (token, payload) => request('/sessions', { method: 'POST', body: payload, token }),
+  /** Owner only: forget a session's failed joins and lift the lockouts they caused. */
+  resetJoinLimits: (token, id) =>
+    request(`/sessions/${id}/reset-join-limits`, { method: 'POST', token }),
   terminateSession: (token, id) => request(`/sessions/${id}/terminate`, { method: 'POST', token }),
   extendSession: (token, id, minutes) =>
     request(`/sessions/${id}/extend`, { method: 'POST', body: { minutes }, token }),
-  pushTemplate: (token, id) => request(`/sessions/${id}/push-template`, { method: 'POST', token }),
+  /** `allowPositional`: push even when most ids would not match (409 LOW_ID_OVERLAP). */
+  pushTemplate: (token, id, { allowPositional = false } = {}) =>
+    request(`/sessions/${id}/push-template`, {
+      method: 'POST',
+      token,
+      body: allowPositional ? { allow_positional: true } : undefined,
+    }),
   deleteSession: (token, id) => request(`/sessions/${id}`, { method: 'DELETE', token }),
   exportSession: (token, id) => request(`/sessions/${id}/export`, { token }),
   getParticipant: (token, sessionId, participantId) =>
@@ -214,6 +239,8 @@ export const api = {
     request(`/sessions/${sessionId}/sections/${index}`, { token }),
   /** Where participants can reach this vLabs right now (follows the Pi across networks). */
   serverAddresses: (token) => request('/server/addresses', { token }),
+  /** { synced: true | false | null, source, checked_at, server_time } */
+  serverClock: (token) => request('/server/clock', { token }),
   /** Start (on: true) or end (on: false) a class-wide break. */
   setBreak: (token, id, on) =>
     request(`/sessions/${id}/break`, { method: 'POST', body: { on }, token }),
@@ -233,6 +260,13 @@ export const api = {
       token,
     }),
   /** Labs and exams: give the participant another seat number (and so that seat's values). */
+  /** Owner only: correct a participant's name ({ first_name, last_name }); 409 NAME_IN_USE on a clash. */
+  renameParticipant: (token, sessionId, participantId, names) =>
+    request(`/sessions/${sessionId}/participants/${participantId}/name`, {
+      method: 'PUT',
+      body: names,
+      token,
+    }),
   changeSeat: (token, sessionId, participantId, seatNumber) =>
     request(`/sessions/${sessionId}/participants/${participantId}/seat`, {
       method: 'PUT',
@@ -327,8 +361,13 @@ export const api = {
   /* ------------------------------ Exam (participant) --------------------- */
 
   exam: (token) => request('/participant/exam', { token }),
-  saveAnswer: (token, key, value) =>
-    request('/participant/exam/answer', { method: 'PUT', body: { key, value }, token }),
+  /** `stamp`: { seq, client_at, device } — the server ignores a save older than the stored one. */
+  saveAnswer: (token, key, value, stamp = {}) =>
+    request('/participant/exam/answer', {
+      method: 'PUT',
+      body: { key, value, ...stamp },
+      token,
+    }),
   submitExam: (token) => request('/participant/exam/submit', { method: 'POST', token }),
   /** Exams: the section being viewed (time per section, furthest section). */
   examProgress: (token, sectionIndex) =>
@@ -341,13 +380,13 @@ export const api = {
    * Fire-and-forget save that survives the page closing (fetch keepalive):
    * used to flush a typed answer still waiting for its debounce on pagehide.
    */
-  saveAnswerOnExit: (token, key, value) => {
+  saveAnswerOnExit: (token, key, value, stamp = {}) => {
     try {
       fetch('/api/participant/exam/answer', {
         method: 'PUT',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ key, value }),
+        body: JSON.stringify({ key, value, ...stamp }),
       }).catch(() => {});
     } catch {
       /* best effort */

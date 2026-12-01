@@ -1102,7 +1102,7 @@ for each (`server/tests/robustness.test.js`).
   stored settings; the settings dialog (which held them) is gone, and the
   theme switch stays in the header.
 - **Dead code and duplication removed.** The unused `POST
-  /api/templates/:id/preview` and `GET /api/templates/functions` endpoints
+/api/templates/:id/preview` and `GET /api/templates/functions` endpoints
   (the Studio previews by itself), unused helpers (`checkpointAnswer`,
   `isCorrectAnswer`, `parseJsonTemplate`, a second `countSteps`, an unused
   config field and image re-export), the `participants.answer_log` column
@@ -1127,3 +1127,83 @@ API changes for scripts that call vLabs directly: `GET
 of `snapshot` (fetch one with `GET /api/templates/:id/audit/:entryId`); the
 exam monitor's `submitted_count` is `complete_count`; `POST
 /api/templates/:id/preview` and `GET /api/templates/functions` are gone.
+
+## 1.20.0 — consolidated release
+
+One release that folds in the open pull requests, fixes the security and
+data-integrity findings, prepares for 100-seat classes on a Pi, and moves the
+template editor into the portal. Plan: [docs/plans/RELEASE_1.20.md](docs/plans/RELEASE_1.20.md).
+The 1.19.0 audit fixes below (PR #49) are part of it.
+
+- **Template editor native to the portal.** Labs and exams are edited in
+  React views of the portal itself — Content, Variables (each formula's value
+  for a chosen seat), Preview (the manual or exam as that seat sees it, with
+  checkpoints and grading working), Audit (the server's validators as you
+  type) and Images — with undo/redo, Ctrl/⌘+S, History with revert, a choice
+  when a colleague saved first, and a question before leaving unsaved work.
+  Import takes a `.zip` package, `.md`, `.json` or a sample; Export writes
+  the same. The framed vLabs Template Studio, its message bridge and the
+  offline Studio file are gone (Studio packages still import); nothing
+  frames vLabs any more (`frame-ancestors 'none'`).
+- **Instructor accounts are created by the admin only** (`403 ADMIN_ONLY`
+  for anyone else); the Pi's command-line tool still works.
+- **Safer `.zip` imports**: only `template.json` and `images/<name>` are
+  read; traversal names, more than 200 entries, images over 3 MB, more than
+  50 MB unpacked and zip bombs are refused before anything is inflated.
+- **Stable ids in Markdown** (`> id:` under each heading), so a template
+  edited as Markdown pushes into a running session without moving anyone's
+  work; a push that would keep fewer than half of a session's ids asks
+  first (`409 LOW_ID_OVERLAP`).
+- **No lost updates from one seat**: every change to a seat's progress,
+  answers or marks is one transaction from read to write.
+- **Clock safety on a Pi without an RTC**: waits for network time at boot,
+  warns and asks before launching on an unsynchronised clock
+  (`409 CLOCK_UNSYNCED`), and shifts running sessions when the clock jumps.
+- **A class of 100 joins at once from one network**: failed joins are
+  limited per network and room (the monitor lists them; the owner can
+  reset them), codes that are not live rooms per network, and every join
+  at 300 a minute; the join page says how many attempts are left.
+- **Exam autosave for 100 seats**: debounced, one request at a time per
+  seat, kept on the device while offline and replayed in order (a late copy
+  never overwrites a newer answer), shown as Saved / Saving… / Offline –
+  will retry. The answer history keeps a snapshot at most every 30 s plus the
+  handed-in value. `DB_SYNCHRONOUS=FULL|NORMAL` (FULL by default).
+- **Time in optional sections is counted** in the monitor, the drawers,
+  section statistics, total time and exports, and labelled Optional.
+- **Edit name**: the session's owner can correct a participant's name in
+  the lab and exam drawers; seat and progress stay, formulas using the name
+  follow it, and the change is logged and exported.
+- **Load tests** (`load/`), `server/scripts/fsync-bench.mjs` and an
+  event-loop log line (`LOG_EVENT_LOOP=1`).
+- **Dependencies**: Express 5, express-rate-limit 8, bcryptjs 3, dotenv 18,
+  marked 18, Vite 8 with @vitejs/plugin-react 6, react-router 7 (clears its
+  advisories; the sign-in return path also has its own redirect guard),
+  dev tooling (ESLint stays on 9 until eslint-plugin-react supports 10); Tailwind, JSZip and the Studio's build tooling removed.
+
+### Upgrading
+
+`deploy/pi/update.sh` as usual. It now upgrades Node from NodeSource first
+if it is older than 22.12 (Vite 8 needs it), and enables the boot-time wait
+for network time.
+
+Migrations run on start: **14** adds `participants.answer_meta` (the order
+stamp of each exam autosave), **15** adds `participants.name_log` (name
+corrections). (13, from 1.19.0, flags the admin, normalises name keys and
+drops `answer_log`.) Rolling back to 1.19.x needs the database backup taken
+before the update (`update.sh` restores it if this update fails to start).
+
+API changes for scripts that call vLabs directly:
+
+- New: `PUT /api/sessions/:id/participants/:pid/name`,
+  `POST /api/sessions/:id/reset-join-limits`, `GET /api/server/clock`.
+- New error codes: `LOW_ID_OVERLAP` (push; retry with
+  `{ "allow_positional": true }`), `CLOCK_UNSYNCED` (launch; retry with
+  `{ "allow_unsynced_clock": true }`), `NAME_IN_USE`, `JOIN_LIMIT`.
+- Changed: `POST /api/auth/instructors` is admin-only; failed joins carry
+  `attempts_left`; exam autosaves accept `seq`, `client_at`, `device` and
+  answer `ignored: true` for a stale save, with their own limit (300 a
+  minute per seat); `/participant/status` carries `first_name` and
+  `last_name`; session detail carries `join_failures`; participant views and
+  exports carry `name_changes`; export section indexes carry `optional`, and
+  the CSV time column of an optional section ends in `_optional`.
+- New settings: `DB_SYNCHRONOUS`, `CLOCK_SYNC_CHECK`, `LOG_EVENT_LOOP`.

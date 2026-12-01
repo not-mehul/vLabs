@@ -94,6 +94,12 @@ rm -f /etc/systemd/system/vlabs.service \
       /etc/systemd/system/vlabs-backup.service \
       /etc/systemd/system/vlabs-backup.timer \
       /etc/systemd/system/vlabs-caddy-refresh.service
+# install.sh enabled the NTP wait for vLabs (time-wait-sync-timeout.conf).
+if [[ -f /etc/systemd/system/systemd-time-wait-sync.service.d/vlabs-timeout.conf ]]; then
+  rm -f /etc/systemd/system/systemd-time-wait-sync.service.d/vlabs-timeout.conf
+  rmdir /etc/systemd/system/systemd-time-wait-sync.service.d 2>/dev/null || true
+  systemctl disable systemd-time-wait-sync.service >/dev/null 2>&1 || true
+fi
 systemctl daemon-reload
 systemctl reset-failed vlabs.service vlabs-backup.service 2>/dev/null || true
 echo "  vlabs units removed"

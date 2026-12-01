@@ -15,21 +15,19 @@ Applies to vLabs **1.15.0**.
 
 ## 1. Creating an exam
 
-Exams, like labs, are written in **vLabs Template Studio**. In the portal,
-**Templates → New exam** (or opening an exam) edits it in the Studio, and
-**Save** stores a new version. The same Studio works offline as one file
-(**Templates → Offline Studio**, or `docs/vlabs_template_studio.html`): there,
-**New → New Exam** or **Examples → E. Network Fundamentals Quiz**, then
-**Export** a `.zip` package (exam + images), `.md` or `.json` and bring it in
-under **Templates → Import**, which sees that it is an exam, uploads the
-package's images and opens it, so you only need to press **Save**.
+Exams, like labs, are written in the portal's **template editor**:
+**Templates → New exam**, or open an exam, and **Save** (or Ctrl/⌘+S) stores
+a new version. **Import** reads a `.zip` package (exam + images), `.md` or
+`.json` (also from **Templates → Import**, which sees that a file is an exam
+and uploads a package's images), or the **sample exam**; **Export** writes
+the same three. (Before 1.20.0 this was vLabs Template Studio, also offered
+as an offline file; packages it exported import unchanged.)
 
-Both have a **Participant Preview** where you can answer the exam yourself,
-**Check my answers** (graded exactly as vLabs grades), **Show answer key**
-and **Progressive Gating** (sections open as vLabs opens them), a
-**Preview** beside each item showing it as seat 1 sees it, the
-**Lineage Matrix** (which variables and saved answers are used where), and a
-**Validation Audit** that ends with vLabs' own save check.
+Besides **Content**, the editor has **Variables** (per-seat formulas and
+their value for a chosen seat), **Preview** (the exam as a chosen seat and
+name sees it: answer it yourself, with each question's expected answer and
+points shown beneath it), **Audit** (vLabs' own save check, as you type)
+and **Images** (the library).
 
 The exam is a list of sections, each a list of **questions and steps**
 (§2). **Add:** under a section adds an
@@ -41,8 +39,8 @@ for a step write its instructions and, for a checklist, the items to tick.
 **Minutes** beside each section title sets the time allocated to that
 section (§4.1). **Add section** adds one before the submit step, which
 always stays last. **Import** and **Export** (a `.zip` package, `.md` or
-`.json`) read and write the format below; **Examples** loads a ready-made
-exam. A sample exam is also created on a fresh install.
+`.json`) read and write the format below; **Import → Sample exam** loads a
+ready-made exam. A sample exam is also created on a fresh install.
 
 Launch it from **Sessions** like a lab (exams are grouped under *Exams* in the
 template picker). The session takes a frozen copy, as labs do.
@@ -102,7 +100,7 @@ A short answer is checked one of two ways, exactly like a lab checkpoint
   participants may leave out: `XXXX.XXXX.XXXX` accepts both `ABCD.1234.EFGH`
   and `abcd1234efgh`. Write `\.` to make a separator required. A mask needs
   at least one wildcard. Any answer that fits is correct (up to 200
-  characters, as in labs); the Studio shows an example as you type.
+  characters, as in labs); the editor shows an example as you type.
 
 Either kind can have a **placeholder**, the grey example shown in the empty
 box (`e.g. ABCD.1234.EFGH`), and can **save the answer** as a variable for
@@ -122,7 +120,7 @@ resolved: they are written as is.)
   `{{ LAST_NAME }}`, `{{ FULL_NAME }}`.
 - **Variables**: per-seat formulas declared once for the exam, exactly as in
   a lab (`STORE = 100 + seat`, `SUBNET = '10.' + seat + '.0.0'`, with the
-  same helper functions). Add them under **Variables** in the Template Studio,
+  same helper functions). Add them under **Variables** in the template editor,
   or in the Markdown front matter.
 - **Saved answers**: a short-answer question can save the participant's
   answer as a variable (**Save the answer as a variable**, or
@@ -139,7 +137,7 @@ Accepted answers are resolved per seat before grading, so
 the monitor shows each participant the expected answer they were given.
 Unknown names are rejected when the exam is saved (*Unknown placeholder
 {{ XYZ }} in Section 1 · step 1*), as is a saved answer used too early. The
-Studio's participant preview takes a seat and name.
+editor's **Preview** takes a seat and name.
 
 ## 2c. The submit section
 
@@ -252,7 +250,14 @@ Check every part before you hand in. You cannot change your answers after.
   allocates N minutes to that section: whole minutes, 1–600, optional
   (§4.1).
 - `> optional: true` under a `#` section heading makes it an **optional**
-  section (§5): JSON `"optional": true`, the **Optional** box in the Studio.
+  section (§5): JSON `"optional": true`, the **Optional** box in the editor.
+  It is left out of progress, but the time spent in it is counted and shown
+  (labelled **Optional**) in the drawers, section statistics, total time and
+  exports.
+- `> id: k3x9a2bq` on the line right under a `#` section heading or a `##`
+  item heading is its stable id. Exports write it; keep it when editing so
+  **Push latest version** moves answers with their questions (§5). Leave it
+  out on new sections and items: saving gives them one.
 - `# [submit] Title` is the submit section (alias `[review]`). Its text is
   shown above the button; `> review: false` leaves out the review. It cannot
   hold questions or steps. Exports always write it.
@@ -290,10 +295,15 @@ rewrite their `# [info]` sections as ordinary `#` sections.
   participant can hand in with questions left blank, unless that section
   has a checklist, which must be ticked first. With the review on, it lists
   any unanswered questions and unfinished checklists.
-- Answers **save automatically**: choices immediately, typed answers after a
-  short pause or when the field loses focus. The header shows one save
-  indicator for the whole exam (a cloud: *Saving…*, *Saved*, or *Not saved,
-  retrying*). There is no mark beside each question, so "saved" is never
+- Answers **save automatically**: choices immediately, typed answers after
+  1.5 s without typing (and at least every 10 s while typing goes on) or
+  when the field loses focus. The header shows one save indicator for the
+  whole exam (a cloud: *Saving…*, *Saved*, or *Offline – will retry*).
+  Without a connection, answers are kept on the device (in the browser's
+  storage) and sent, oldest first, as soon as it is back, even after a
+  reload; the server never lets a late copy overwrite a newer answer.
+  **Submit** first saves everything; offline it says so and keeps the exam
+  open. There is no mark beside each question, so "saved" is never
   mistaken for "correct". Leaving and rejoining with the same name resumes.
 - Ticking a checklist item saves at once. **Next** opens the following
   section and **Previous** the one before it. Links in the review open the
@@ -305,7 +315,7 @@ rewrite their `# [info]` sections as ordinary `#` sections.
   **Move to another device** in the monitor. The student then joins again on
   any device and gets their answers back (the old device is signed out).
 - A typed answer still waiting to autosave is sent when the tab is hidden or
-  closed.
+  closed (and stays on the device in case that does not get through).
 - **Submit is final.** After submitting, the participant sees only *Exam
   completed: your exam is complete and your answers have been recorded*.
   They **cannot go back
@@ -319,7 +329,7 @@ rewrite their `# [info]` sections as ordinary `#` sections.
 Section time works exactly as in labs (TEMPLATE_GUIDE.md §11.1):
 
 - Set the allocation with `> minutes: N` (Markdown), `"minutes": N` (JSON) or
-  **Minutes** beside the section title in the Studio.
+  **Minutes** beside the section title in the editor.
   Leave it empty for none. The submit section has no
   allocation.
 - The monitor compares each participant's time on their furthest section
@@ -393,11 +403,17 @@ The exam monitor shows:
   (it does not lock anything). Click a row for their time per section and their
   whole exam: each question with
   the options (correct and chosen highlighted), their response, the expected
-  answer, the verdict, the history of changes to that answer, and
+  answer, the verdict, the history of changes to that answer (a snapshot at
+  most every 30 s while they type, then on leaving the section and at
+  hand-in, so the last entry is always what was handed in), and
   **Correct / Incorrect / Clear** buttons, a points box for part marks and
   a marker's comment.
 
-Seat actions in the participant panel: **Change seat** (§4.2), **Reopen
+Seat actions in the participant panel: **Edit name** (correct a name typed
+wrong at join, during or after the session: the seat, answers, marks and the
+device binding stay; values worked out from the name follow it; refused when
+another seat has that name; the change is listed in the panel and the
+exports), **Change seat** (§4.2), **Reopen
 exam** (undo a submission while the session is live), **Move to another
 device** (above) and
 **Remove** (deletes a mistaken registration and its answers). After a
@@ -416,8 +432,10 @@ session and record who marked and when.
 **Push latest version** works as for labs (TEMPLATE_GUIDE.md §15): answers,
 marks, comments and answer history move with their questions, wherever you
 put them, because every section and item has a stable id. Answers to a
-question you deleted are dropped. A template re-imported from Markdown gets
-new ids and is matched by position.
+question you deleted are dropped. Markdown exports write each id as a
+`> id:` line under its heading; keep those lines when editing. An exam
+rebuilt without them gets new ids: when a push would keep fewer than half of
+the session's ids, the monitor asks before matching answers by position.
 
 **Other instructors** can open your session's monitor from their Sessions
 page (*Other instructors' sessions*) to watch it, read-only: only you can
@@ -439,7 +457,9 @@ From **Download** on the monitor:
   question the response, result (correct / partial / incorrect / needs
   marking / unanswered), points, who marked it and the marker's comment.
 - **Answer key** — every question with options and expected answer.
-- **Answer log** — every answer change across the class, in time order,
+- **Answer log** — the answer history across the class, in time order (as
+  in the participant panel: at most one entry per answer every 30 s while
+  typing, plus one on leaving the section and at hand-in),
   including checklist ticks (question `2.t0` = section 3, its first
   checklist item, counting across all its checklists: *Ticked* /
   *Unticked*). Question keys (`2.1` = section 3, its second question) count
@@ -457,10 +477,10 @@ From **Download** on the monitor:
 2. Render it for participants in `client/src/components/ExamQuestion.jsx`.
 3. Optionally give it a Markdown type name / alias in
    `shared/exam-format.js`.
-4. Add its answer fields to the Template Studio's exam builder
-   (`client/studio/src/exam-ui.js`). The Studio reads, writes and grades
-   through the shared modules, so nothing else needs mirroring; rebuild it
-   with `npm run build:studio` (client) to refresh the offline file.
+4. Add its answer fields to the template editor's exam builder
+   (`client/src/components/studio/ExamContent.jsx`). The editor reads,
+   writes and previews through the shared modules, so nothing else needs
+   mirroring.
 
 Storage, the participant API, manual marking and exports work off that
 interface unchanged.

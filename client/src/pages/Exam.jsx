@@ -1,20 +1,19 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { api, ApiError, participantSession, clockOffset } from '../api.js';
+import { useLocation, useNavigate } from 'react-router';
+import { api, ApiError, participantSession, clockOffset, resumeKeys } from '../api.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import ExamQuestion from '../components/ExamQuestion.jsx';
 import Markdown from '../components/Markdown.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import Icon from '../components/Icon.jsx';
+import { createAnswerSaver } from '../lib/answerSaver.js';
+import { answerQueue, deviceId, tokenScope } from '../lib/answerQueue.js';
 
 const isAnswered = (v) =>
   v !== undefined &&
   v !== null &&
   !(Array.isArray(v) && v.length === 0) &&
   !(typeof v === 'string' && v.trim() === '');
-
-/** Debounce for typed answers; choices save immediately. */
-const TYPE_DELAY_MS = 800;
 
 /**
  * Sessions launched before exams carried their own submit section get the
@@ -61,7 +60,7 @@ const openChecklist = (s, answers) => (s?.items || []).some((it) => !ticked(it, 
 const SAVE_BADGE = {
   saving: ['cloud-up', 'Saving…'],
   saved: ['cloud', 'Saved'],
-  error: ['cloud-off', 'Not saved, retrying'],
+  offline: ['cloud-off', 'Offline – will retry'],
 };
 
 /**
@@ -83,7 +82,7 @@ export default function Exam() {
 
   const [data, setData] = useState(null);
   const [answers, setAnswers] = useState({});
-  const [saveState, setSaveState] = useState({}); // key → saving | saved | error
+  const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | offline
   const [view, setView] = useState(0); // section index
   // Sections opened so far: one with nothing to answer is only done once seen.
   const [visited, setVisited] = useState(() => new Set());
@@ -98,8 +97,7 @@ export default function Exam() {
   const reportedRef = useRef(-1);
   const unlockedRef = useRef(0);
   const captureKeys = useRef(new Set()); // questions whose answer later sections show
-  const timers = useRef({});
-  const pending = useRef({}); // key → latest unsaved value
+  const saverRef = useRef(null); // lib/answerSaver.js, one per seat
   const remaining = useCountdown(liveExpiry || data?.expires_at || session?.expires_at, {
     offsetMs,
   });
@@ -153,18 +151,19 @@ export default function Exam() {
         }
       }
       // Keep anything typed but not yet saved.
-      setAnswers({ ...res.answers, ...pending.current });
+      setAnswers({ ...res.answers, ...(saverRef.current?.pendingValues() || {}) });
       setError('');
       participantSession.set({
+        ...resumed,
         token,
         seatNumber: res.seat_number ?? seatNumber,
-        name,
+        name: res.first_name ? `${res.first_name} ${res.last_name}` : name,
         session: { ...session, kind: 'exam', expires_at: res.expires_at },
       });
     } catch (err) {
       if (!handleAuthError(err)) setError(err.message || 'Could not load your exam.');
     }
-  }, [token, seatNumber, name, session, handleAuthError]);
+  }, [token, seatNumber, name, session, resumed, handleAuthError]);
 
   useEffect(() => {
     load();
@@ -180,10 +179,24 @@ export default function Exam() {
         setOffsetMs(clockOffset(st.server_time));
         setOnBreak(Boolean(st.on_break));
         if (st.submitted) setSubmitted(true);
-        // A pushed template, or the instructor changed the seat (new values).
+        // The instructor corrected the name: this device keeps its seat key
+        // under the new name, and values worked out from the name change.
+        const renamed =
+          data &&
+          st.first_name != null &&
+          (st.first_name !== data.first_name || st.last_name !== data.last_name);
+        if (renamed) {
+          resumeKeys.rename(
+            resumed?.roomCode,
+            { first_name: data.first_name, last_name: data.last_name },
+            { first_name: st.first_name, last_name: st.last_name },
+          );
+        }
+        // A pushed template, or the instructor changed the seat or the name (new values).
         if (
           data &&
           (st.template_version !== data.template_version ||
+            renamed ||
             (st.seat_number != null && st.seat_number !== data.seat_number))
         ) {
           load();
@@ -193,41 +206,61 @@ export default function Exam() {
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [token, data, load, handleAuthError]);
+  }, [token, data, load, handleAuthError, resumed?.roomCode]);
 
-  const save = useCallback(
-    async (key, value) => {
-      setSaveState((s) => ({ ...s, [key]: 'saving' }));
-      try {
-        const res = await api.saveAnswer(token, key, value);
-        if (pending.current[key] === value) delete pending.current[key];
-        setSaveState((s) => ({ ...s, [key]: 'saved' }));
+  // Autosave (lib/answerSaver.js): debounced, one request at a time, queued
+  // durably and retried when offline. Recreated per seat (token).
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const authRef = useRef(handleAuthError);
+  authRef.current = handleAuthError;
+  useEffect(() => {
+    if (!token) return undefined;
+    const saver = createAnswerSaver({
+      send: (key, value, stamp) => api.saveAnswer(token, key, value, stamp),
+      sendOnExit: (key, value, stamp) => api.saveAnswerOnExit(token, key, value, stamp),
+      queue: answerQueue(tokenScope(token)),
+      device: deviceId(),
+      onState: setSaveState,
+      onSaved: (key, value, res) => {
         // Answering the last open question of a section unlocks the next one
         // (fetch it: the server only sends unlocked sections); unticking a
         // checklist item locks what follows again. An answer saved as a
         // variable changes the text of the sections after it.
         if (res && res.unlocked_section !== unlockedRef.current) {
           unlockedRef.current = res.unlocked_section;
-          load();
+          loadRef.current();
         } else if (captureKeys.current.has(key)) {
-          load();
+          loadRef.current();
         }
-      } catch (err) {
-        if (handleAuthError(err)) return;
-        if (err instanceof ApiError && err.code === 'SUBMITTED') {
-          setSubmitted(true);
-          return;
-        }
-        setSaveState((s) => ({ ...s, [key]: 'error' }));
-        // Retry once the network comes back.
-        clearTimeout(timers.current[key]);
-        timers.current[key] = setTimeout(() => {
-          if (key in pending.current) save(key, pending.current[key]);
-        }, 4000);
-      }
-    },
-    [token, handleAuthError, load],
-  );
+      },
+      // Refused for good (e.g. its section locked again): show the server's answer.
+      onRejected: () => loadRef.current(),
+      onFatal: (err) => {
+        if (authRef.current(err)) return;
+        if (err instanceof ApiError && err.code === 'SUBMITTED') setSubmitted(true);
+      },
+    });
+    saverRef.current = saver;
+    // Answers left in this device's queue by an earlier page (offline, closed tab).
+    saver.start().then((replayed) => {
+      if (Object.keys(replayed).length) setAnswers((a) => ({ ...a, ...replayed }));
+    });
+    const flushOnExit = () => saver.flushOnExit();
+    const onVisibility = () => document.visibilityState === 'hidden' && flushOnExit();
+    const onOnline = () => saver.online();
+    window.addEventListener('pagehide', flushOnExit);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('pagehide', flushOnExit);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+      saver.flushOnExit();
+      saver.stop();
+      if (saverRef.current === saver) saverRef.current = null;
+    };
+  }, [token]);
 
   // Report the section being viewed: drives time per section (breaks
   // excluded) and the instructor's view of where everyone is.
@@ -239,48 +272,22 @@ export default function Exam() {
     api.examProgress(token, view).catch(() => {});
   }, [view, data, submitted, token]);
 
-  const change = useCallback(
-    (key, value, { immediate = false } = {}) => {
-      setAnswers((a) => ({ ...a, [key]: value }));
-      pending.current[key] = value;
-      clearTimeout(timers.current[key]);
-      if (immediate) save(key, value);
-      else timers.current[key] = setTimeout(() => save(key, value), TYPE_DELAY_MS);
-    },
-    [save],
-  );
-
-  // Flush typed answers still waiting for their debounce when the tab is
-  // hidden or closed (keepalive requests outlive the page), and on unmount.
-  useEffect(() => {
-    if (!token) return undefined;
-    const t = timers.current;
-    const flushOnExit = () => {
-      for (const [k, v] of Object.entries(pending.current)) {
-        clearTimeout(t[k]);
-        api.saveAnswerOnExit(token, k, v);
-      }
-    };
-    const onVisibility = () => document.visibilityState === 'hidden' && flushOnExit();
-    window.addEventListener('pagehide', flushOnExit);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.removeEventListener('pagehide', flushOnExit);
-      document.removeEventListener('visibilitychange', onVisibility);
-      Object.values(t).forEach(clearTimeout);
-    };
-  }, [token]);
-
-  async function flushAll() {
-    const entries = Object.entries(pending.current);
-    for (const [k] of entries) clearTimeout(timers.current[k]);
-    await Promise.all(entries.map(([k, v]) => save(k, v)));
-  }
+  const change = useCallback((key, value, { immediate = false } = {}) => {
+    setAnswers((a) => ({ ...a, [key]: value }));
+    // Typed text saves after 1.5 s idle (10 s at most); choices and blur at once.
+    saverRef.current?.change(key, value, { immediate });
+  }, []);
 
   async function handleSubmit() {
     setSubmitting(true);
     try {
-      await flushAll();
+      const saved = await (saverRef.current?.flush() ?? Promise.resolve(true));
+      if (!saved) {
+        setError(
+          'Some answers could not be saved yet (no connection?). They are kept on this device; try again when you are back online.',
+        );
+        return;
+      }
       await api.submitExam(token);
       setSubmitted(true);
       window.scrollTo({ top: 0 });
@@ -370,15 +377,8 @@ export default function Exam() {
   const nextSection = sections[view + 1];
   const unanswered = allQuestions.filter((q) => !isAnswered(answers[q.key]));
   const unticked = sections.filter((s) => openChecklist(s, answers));
-  const unsaved = Object.values(saveState).some((s) => s === 'saving' || s === 'error');
-  const states = Object.values(saveState);
-  const saveBadge = states.includes('error')
-    ? 'error'
-    : states.includes('saving')
-      ? 'saving'
-      : states.length
-        ? 'saved'
-        : null;
+  const unsaved = saveState === 'saving' || saveState === 'offline';
+  const saveBadge = saveState === 'idle' ? null : saveState;
 
   /** Open a section from the review, at a question or at its first box left to tick. */
   function jumpTo(si, key) {
@@ -672,7 +672,8 @@ export default function Exam() {
       </main>
 
       <footer className="lab__footprint">
-        Answers save automatically to the server — nothing is stored on this device.
+        Answers save automatically to the server. Anything not saved yet (no connection) is kept on
+        this device until it is.
       </footer>
     </div>
   );

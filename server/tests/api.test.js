@@ -882,6 +882,66 @@ test('editing a template does not change a live session until the instructor pus
   );
 });
 
+test('a push that keeps under half the ids asks first (409 LOW_ID_OVERLAP)', async () => {
+  const launch = await call('/api/sessions', {
+    method: 'POST',
+    body: { template_id: templateId, title: 'Overlap' },
+    token: instructorToken,
+  });
+  assert.equal(launch.status, 201);
+  const sid = launch.data.id;
+  // The template rebuilt without its ids (a Markdown file without `> id:`
+  // lines): saving gives every section and step a new id.
+  const current = await call(`/api/templates/${templateId}`, { token: instructorToken });
+  const stripped = structuredClone(current.data);
+  for (const sec of stripped.content) {
+    delete sec.id;
+    for (const st of sec.steps) delete st.id;
+  }
+  const saved = await call(`/api/templates/${templateId}`, {
+    method: 'PUT',
+    body: stripped,
+    token: instructorToken,
+  });
+  assert.equal(saved.status, 200);
+
+  const refused = await call(`/api/sessions/${sid}/push-template`, {
+    method: 'POST',
+    token: instructorToken,
+  });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.data.code, 'LOW_ID_OVERLAP');
+  assert.equal(refused.data.overlap.matched, 0);
+  assert.ok(refused.data.overlap.total > 0);
+  assert.equal(refused.data.overlap.ratio, 0);
+  const still = await call(`/api/sessions/${sid}`, { token: instructorToken });
+  assert.equal(still.data.template_version, saved.data.version - 1, 'nothing was pushed');
+
+  const allowed = await call(`/api/sessions/${sid}/push-template`, {
+    method: 'POST',
+    body: { allow_positional: true },
+    token: instructorToken,
+  });
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.data.template_version, saved.data.version);
+
+  // An ordinary edit keeps every id: no question asked.
+  const edited = structuredClone(saved.data);
+  edited.content[0].title = 'Section 1 · Renamed again';
+  const again = await call(`/api/templates/${templateId}`, {
+    method: 'PUT',
+    body: edited,
+    token: instructorToken,
+  });
+  assert.equal(again.status, 200);
+  const ok = await call(`/api/sessions/${sid}/push-template`, {
+    method: 'POST',
+    token: instructorToken,
+  });
+  assert.equal(ok.status, 200);
+  await call(`/api/sessions/${sid}`, { method: 'DELETE', token: instructorToken });
+});
+
 test('a session refuses the 101st participant', async () => {
   const launch = await call('/api/sessions', {
     method: 'POST',
@@ -979,8 +1039,8 @@ test('template audit log is append-only (immutability triggers)', () => {
   assert.throws(() => db.prepare('DELETE FROM template_audit WHERE id = 1').run(), /append-only/);
 });
 
-test('database schema version is recorded (migration 13: stored admin flag)', () => {
-  assert.equal(db.pragma('user_version', { simple: true }), 13);
+test('database schema version is recorded (migration 15: name corrections)', () => {
+  assert.equal(db.pragma('user_version', { simple: true }), 15);
   const sessionCols = db
     .prepare('PRAGMA table_info(sessions)')
     .all()

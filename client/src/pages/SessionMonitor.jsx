@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { usePolling } from '../hooks/usePolling.js';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router';
 import { api, copyToClipboard, clockOffset } from '../api.js';
 import { downloadFile } from '../lib/files.js';
 import {
@@ -20,7 +20,9 @@ import Icon from '../components/Icon.jsx';
 import Menu from '../components/Menu.jsx';
 import ExamMonitor from '../components/ExamMonitor.jsx';
 import SeatChange from '../components/SeatChange.jsx';
+import NameEdit, { NameChanges } from '../components/NameEdit.jsx';
 import SectionFlow, { timeRowClass, timeAgainst } from '../components/SectionFlow.jsx';
+import JoinFailures from '../components/JoinFailures.jsx';
 import SectionDrawer from '../components/SectionDrawer.jsx';
 
 function CopyCode({ code }) {
@@ -195,6 +197,16 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
 
             {!readOnly && (
               <div className="drawer__actions">
+                <NameEdit
+                  firstName={d.first_name}
+                  lastName={d.last_name}
+                  onSave={async (names) => {
+                    await call((t) => api.renameParticipant(t, sessionId, participantId, names));
+                    await load();
+                    onChanged();
+                  }}
+                  onError={setError}
+                />
                 <SeatChange
                   name={d.name}
                   seatNumber={d.seat_number}
@@ -227,6 +239,8 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
               </p>
             )}
 
+            <NameChanges changes={d.name_changes} />
+
             <section className="drawer__section">
               <h3>Time per section</h3>
               <ul className="timebars">
@@ -240,7 +254,7 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
                     </span>
                     <span className="timebars__title" title={s.title}>
                       {s.title}
-                      {s.optional && <span className="muted small"> · optional</span>}
+                      {s.optional && <span className="tag tag--optional">Optional</span>}
                       {s.current && <span className="muted small"> · viewing now</span>}
                     </span>
                     <span className="timebars__bar" aria-hidden="true">
@@ -429,8 +443,9 @@ export default function SessionMonitor() {
     setError('');
     setNotice('');
     try {
-      await call(fn);
-      if (okMessage) setNotice(okMessage);
+      const result = await call(fn);
+      // null: the action was called off at a second question (see pushTemplate).
+      if (okMessage && result !== null) setNotice(okMessage);
       await refresh();
     } catch (err) {
       setError(err.message);
@@ -449,11 +464,40 @@ export default function SessionMonitor() {
 
   const extend = () => act((t) => api.extendSession(t, id, 30));
 
+  // Lift the per-network join lockouts of this session (typos in names).
+  const resetJoinLimits = () =>
+    act((t) => api.resetJoinLimits(t, id), {
+      okMessage: 'Join limits reset: everyone can try joining again.',
+    });
+
   // Class-wide break: section timers pause for everyone until it ends.
   const toggleBreak = () => act((t) => api.setBreak(t, id, !data.on_break));
 
+  // A push whose new version keeps under half of this session's ids would
+  // match most work by position: the server says so (409 LOW_ID_OVERLAP) and
+  // the push goes ahead only once the instructor confirms.
+  const pushWithOverlapCheck = async (t) => {
+    try {
+      return await api.pushTemplate(t, id);
+    } catch (err) {
+      if (err.code !== 'LOW_ID_OVERLAP') throw err;
+      const o = err.data?.overlap || {};
+      const what = data.kind === 'exam' ? 'answers and marks' : 'progress';
+      const ok = window.confirm(
+        `Only ${o.matched ?? 0} of this session's ${o.total ?? 0} sections and ` +
+          `${data.kind === 'exam' ? 'questions' : 'steps'} are recognisable in v${data.latest_template_version} ` +
+          `(${Math.round((o.ratio || 0) * 100)}%).\n\n` +
+          `The template was probably rebuilt or re-imported without its ids, so ${what} ` +
+          'will be matched by position instead: some participants may find their work under a ' +
+          'different question or step, or lose it.\n\nPush anyway?',
+      );
+      if (!ok) return null;
+      return api.pushTemplate(t, id, { allowPositional: true });
+    }
+  };
+
   const pushTemplate = () =>
-    act((t) => api.pushTemplate(t, id), {
+    act(pushWithOverlapCheck, {
       confirmText:
         `Push template v${data.latest_template_version} to this live session?\n\n` +
         (data.kind === 'exam'
@@ -626,6 +670,15 @@ export default function SessionMonitor() {
             <Icon name="refresh" size={15} /> Push latest version
           </button>
         </div>
+      )}
+
+      {active && (
+        <JoinFailures
+          failures={data.join_failures}
+          canReset={manage}
+          busy={busy}
+          onReset={resetJoinLimits}
+        />
       )}
 
       <div className="stat-row">

@@ -10,15 +10,15 @@ downloadable materials), and deliver per-seat instructions live to classroom
 devices.
 
 Labs are organised into **sections** (each a page of steps) that participants
-move through one at a time. Labs and exams are written in **vLabs Template
-Studio**, which is the portal's template editor and also ships as one file
-that works offline (`docs/vlabs_template_studio.html`).
+move through one at a time. Labs and exams are written in the portal's
+**template editor** (content, variables, a per-seat preview, a validation
+audit and the image library; `.zip` / `.md` / `.json` import and export).
 **Exams** are a second template kind: sections of steps (informational
 text and checklists) and questions (multiple choice, select-all, true/false,
 short and long answers) in any mix, short answers checked by exact answers
 or a pattern like lab checkpoints, graded automatically or by hand, with
 answers never shown to participants ([docs/EXAM_GUIDE.md](docs/EXAM_GUIDE.md)).
-The UI matches the Template Studio — slate neutrals with an indigo accent,
+The UI uses slate neutrals with an indigo accent,
 Inter and JetBrains Mono, a clean geometric line-icon set — with **full light
 & dark modes**.
 
@@ -28,7 +28,7 @@ Inter and JetBrains Mono, a clean geometric line-icon set — with **full light
 | -------------------------------------------------------------- | --------------------------------------------------------------------- |
 | ![Participant lab, dark](docs/screenshots/participant-lab.png) | ![Participant lab, light](docs/screenshots/participant-lab-light.png) |
 
-| Instructor session monitor                               | Template editor (vLabs Template Studio)                  |
+| Instructor session monitor                               | Template editor                                          |
 | -------------------------------------------------------- | -------------------------------------------------------- |
 | ![Session monitor](docs/screenshots/session-monitor.png) | ![Template editor](docs/screenshots/template-editor.png) |
 
@@ -80,14 +80,14 @@ Participant registration (the default landing page) is in
 | **Dynamic templating** — one master template, `{{ PLACEHOLDERS }}` resolved per seat from sandboxed formulas                                                                                                                                                                                                              | `shared/templating.js`                                                                               |
 | **Sectioned manuals** — desk vs computer cards, hints, step solutions, checkpoints gating the next section                                                                                                                                                                                                                | `shared/templating.js`, `client/src/pages/Lab.jsx`, `components/StepCard.jsx`                        |
 | **Frozen-at-launch sessions** — a running class never changes under participants; instructor pushes updates explicitly                                                                                                                                                                                                    | `server/src/lib/sessionLifecycle.js`, `routes/sessions.js`                                           |
-| **Template authoring** — vLabs Template Studio is the template editor (labs and exams), with the same Studio as one offline file; `.zip` with images, `.md`, `.json` import/export, live per-seat preview, variable map, immutable change history with revert                                                             | `client/studio/`, `client/src/pages/TemplateEditor.jsx`, `shared/`                                   |
+| **Template authoring** — the portal's template editor (labs and exams): `.zip` with images, `.md`, `.json` import/export, live per-seat preview, variables with per-seat values, validation audit, undo/redo, immutable change history with revert                                                                        | `client/src/components/studio/`, `pages/TemplateEditor.jsx`, `shared/`                               |
 | **Examination mode** — exam templates (sections mixing informational / checklist steps and single / multiple / true-false / short / long questions; short answers by exact match or pattern), autosave + submit lock, answers never sent to participants, automatic + manual grading, grade-by-question, CSV/JSON exports | `shared/exam-schema.js`, `routes/exam.js`, `lib/examGrading.js`, `pages/Exam.jsx`, `ExamMonitor.jsx` |
 | **Archive instead of delete** — templates archive by default; permanent deletion keeps session analytics and history                                                                                                                                                                                                      | `server/src/routes/templates.js`                                                                     |
 | **IP protection** — content is JSON to the DOM only, `no-store`, no file endpoints, print-hidden                                                                                                                                                                                                                          | `server/src/routes/participant.js`, `client/src/styles.css` (print rules)                            |
 | **Session gating & kill-switch** — every participant request re-validates the live session                                                                                                                                                                                                                                | `server/src/middleware/auth.js`                                                                      |
 | **Rate limiting & anti-scraping** — identity-keyed limiters, failed-join brute-force cap, progressive delivery                                                                                                                                                                                                            | `server/src/middleware/rateLimit.js`                                                                 |
 | **Live analytics** — "where everyone is" section flow, per-seat section/progress/time/status, click-through detail with answers, wrong attempts, hints and time per section; CSV/JSON exports carry all of it                                                                                                             | `server/src/routes/sessions.js`, `client/src/pages/SessionMonitor.jsx`                               |
-| **Image library** — upload PNG/JPEG/GIF/WebP once, reference by file name from any template (`![alt](rack.png)`), served offline-safe under random ids                                                                                                                                                                    | `server/src/lib/images.js`, `routes/images.js`, Studio → Image Library                               |
+| **Image library** — upload PNG/JPEG/GIF/WebP once, reference by file name from any template (`![alt](rack.png)`), served offline-safe under random ids                                                                                                                                                                    | `server/src/lib/images.js`, `routes/images.js`, editor → Images                                      |
 | **Instructor accounts** — add instructors in the portal (**Admin**) or with the Pi's `vlabs-cli.sh`; only the admin account (the bootstrap `instructor`) resets or removes them; password change with revocation of older tokens                                                                                          | `server/src/routes/auth.js`, `client/src/pages/Admin.jsx`, `components/admin/`                       |
 
 ## Architecture
@@ -119,7 +119,7 @@ Participant registration (the default landing page) is in
 
 | Layer    | Choice                                                            | Why                                                                                    |
 | -------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Backend  | Node 22, Express 4                                                | Small, well understood, runs anywhere Node does (a Pi included)                        |
+| Backend  | Node 22, Express 5                                                | Small, well understood, runs anywhere Node does (a Pi included)                        |
 | Database | SQLite via `better-sqlite3` (WAL)                                 | Single-box deployment; zero ops; synchronous API keeps handlers simple                 |
 | Auth     | `jsonwebtoken` (HS256, separate secrets per audience), `bcryptjs` | Stateless tokens + live-session re-validation = instant revocation without a blocklist |
 | Security | `helmet` (strict CSP), `express-rate-limit`, `cors`               | Spec's IP protection and anti-scraping requirements                                    |
@@ -130,7 +130,7 @@ Participant registration (the default landing page) is in
 
 ## Quick start (local dev on a Mac)
 
-Requires **Node 22+** (`brew install node@22` or nvm). Everything runs on
+Requires **Node 22.12+** (`brew install node@22` or nvm). Everything runs on
 loopback; nothing is reachable from your Wi-Fi.
 
 ```bash
@@ -192,7 +192,7 @@ Try it end-to-end:
    section; **End session** to revoke access instantly.
 5. Edit the template while the session is running: nothing changes for
    participants until you click **Push latest version** on the monitor.
-6. In **Templates**, open a template in the Studio, import a `.zip`, `.md`
+6. In **Templates**, open a template in the editor, import a `.zip`, `.md`
    or `.json`, duplicate or archive a template, and toggle **light / dark
    mode** from the ☾/☀ control on any screen.
 
@@ -254,7 +254,7 @@ Placeholders are written `{{ NAME }}` in section titles, step titles, bodies,
 hints, solutions and checkpoint prompts/answers. `{{ SEAT_ID }}` is always
 available. **Saving a template that references an undeclared placeholder is
 refused** with the exact location (`Unknown placeholder {{ HOST_IPP }} in
-Section 2 · step 2 checkpoint answer`), and the Studio flags it live while you
+Section 2 · step 2 checkpoint answer`), and the editor flags it live while you
 type — a typo in a checkpoint answer used to silently produce an unpassable
 checkpoint.
 
@@ -267,7 +267,7 @@ checkpoint.
 | `info`     | Read (neutral, dashed) | body only                   | context, background, safety notes — nothing to do |
 
 Info steps never block progress and are stripped of any hint/solution/
-checkpoint on save, so switching a step's type in the Studio is always safe.
+checkpoint on save, so switching a step's type in the editor is always safe.
 
 ### Progressive disclosure & checkpoints
 
@@ -363,17 +363,21 @@ out.
 
 ### Template import / export
 
-Labs and exams are written in **vLabs Template Studio**. Opening a template
-under **Templates** (or **New lab**, **New exam**) edits it in the Studio
-inside the portal: **Save** stores a new version, the image library is the
-portal's, and **History** lists every version with revert. The same Studio
-ships as one file that works offline (**Templates → Offline Studio**, or
-`docs/vlabs_template_studio.html`): write there, export its **`.zip`
-package** (`template.json` + `images/`), and **Templates → Import** uploads
-the images and opens the template in one step; `.md` and `.json` work too.
-Both are built from one codebase, `client/studio/` (see its README), on the
-same rules vLabs saves with (`shared/`), so a template that passes the
-Studio's Validation Audit is one vLabs accepts.
+Labs and exams are written in the portal's **template editor**
+(`pages/TemplateEditor.jsx`, `components/studio/`). Opening a template under
+**Templates** (or **New lab**, **New exam**) edits it: **Content**,
+**Variables** (each formula's value for a chosen seat), **Preview** (the
+manual or exam as that seat sees it, with checkpoints and grading working),
+**Audit** (the server's own validators, as you type) and **Images** (the
+shared library). **Save** (Ctrl/⌘+S) stores a new version; a save over a
+colleague's newer one is refused and offers to load theirs or save over it;
+**History** lists every version with revert; leaving with unsaved changes
+asks first; **Undo/Redo** cover every edit. **Import** reads a **`.zip`
+package** (`template.json` + `images/`, uploaded to the library), `.md` or
+`.json`, or a sample; **Export** writes the same three. Every rule comes
+from `shared/`, so a template the Audit passes is one vLabs accepts. (Until
+1.20.0 the editor was vLabs Template Studio in a frame, also offered as an
+offline file; its packages import unchanged.)
 Exams have their own format ([docs/EXAM_GUIDE.md](docs/EXAM_GUIDE.md)).
 **[docs/TEMPLATE_GUIDE.md](docs/TEMPLATE_GUIDE.md) is the complete authoring
 reference** — model, Markdown syntax, every validation rule, the formula and
@@ -381,7 +385,7 @@ mask languages, delivery/gating behaviour, and four ready-to-import example
 templates for different kinds of courses.
 
 - **Export** as **JSON** (canonical form) or **Markdown** (human-friendly).
-- **Import** a Studio `.zip`, `.json` or `.md` file to create a lab or replace
+- **Import** a `.zip`, `.json` or `.md` file to create a lab or replace
   its content (review, then Save).
 - The Markdown convention (documented in `shared/template-format.js`)
   uses frontmatter for `title`/`description`/`variables`, `#` for sections,
@@ -401,10 +405,9 @@ templates for different kinds of courses.
 A `ThemeContext` provides **light and dark modes** built on CSS custom
 properties toggled on `<html data-theme>`. The initial theme follows the OS
 `prefers-color-scheme`; the user's manual choice is persisted to `localStorage`
-and a toggle is available on every screen. Colours and type match **vLabs
-Template Studio**: slate neutrals on `#f8fafc` with an indigo accent (`#4f46e5`;
-primary actions are slate-900 in light mode and indigo in dark), the Studio's
-near-black surface scale in dark mode (`#08090c` → `#181a20`), and the
+and a toggle is available on every screen. Colours and type: slate neutrals
+on `#f8fafc` with an indigo accent (`#4f46e5`; primary actions are slate-900
+in light mode and indigo in dark), a near-black surface scale in dark mode (`#08090c` → `#181a20`), and the
 self-hosted **Inter** and **JetBrains Mono** typefaces (CSP-safe, no external
 requests), plus an original set of geometric line icons
 (`components/Icon.jsx`). All colours are CSS custom properties at the top of
@@ -420,7 +423,7 @@ requests), plus an original set of geometric line icons
 | **Anti-scraping / rate limiting** | Layered `express-rate-limit`. Authenticated limits are keyed on the **verified identity inside the token** (participant/instructor id), not the raw header — so a classroom behind one NAT is not throttled as one client, garbage tokens cannot mint fresh buckets, and re-joining cannot reset a seat's checkpoint-guessing or content limits. Anonymous joins are capped per IP on _failed_ attempts (code enumeration) and, more generously, on total attempts (token-minting floods). |
 | **Formula sandbox**               | Instructor formulas run in a purpose-built evaluator with a fixed function whitelist, no property access, and length/depth caps.                                                                                                                                                                                                                                                                                                                                                           |
 | **Authored content**              | Templates are validated and size-capped server-side; Markdown is rendered through `marked` and sanitised with DOMPurify (inline `style` and form elements stripped; images only from the app's own library or `data:` URIs; links open in a new tab with `rel=noopener`).                                                                                                                                                                                                                  |
-| **Transport & headers**           | Designed to run behind mandatory HTTPS/TLS (reverse proxy). Strict `helmet` CSP with **no `unsafe-inline`**, `frame-ancestors 'self'` (only the portal frames the Studio), `no-referrer`, `noindex`. `TRUST_PROXY` must match the topology.                                                                                                                                                                                                                                                |
+| **Transport & headers**           | Designed to run behind mandatory HTTPS/TLS (reverse proxy). Strict `helmet` CSP with **no `unsafe-inline`**, `frame-ancestors 'none'` (nothing frames vLabs), `no-referrer`, `noindex`. `TRUST_PROXY` must match the topology.                                                                                                                                                                                                                                                             |
 | **Credentials**                   | Instructor passwords hashed with bcrypt (constant-time compare with a dummy hash for unknown users); separate HS256 secrets per token audience; instructor tokens carry a `token_version` so **changing the password revokes every older token**.                                                                                                                                                                                                                                          |
 | **Fail-fast configuration**       | In production the server refuses to start with weak/placeholder JWT secrets, identical secrets, or when it would create the bootstrap instructor with the default password.                                                                                                                                                                                                                                                                                                                |
 | **Operational**                   | Structured request/audit logging (no bodies or tokens), DB-backed health check, graceful shutdown that closes SQLite cleanly.                                                                                                                                                                                                                                                                                                                                                              |
@@ -433,7 +436,7 @@ devices and keep room codes private.
 ## Data model
 
 SQLite tables (`server/src/db/index.js`), migrated with `PRAGMA user_version`
-(current version **13**; each migration is listed in [CHANGES.md](CHANGES.md)
+(current version **15**; each migration is listed in [CHANGES.md](CHANGES.md)
 with the release that added it):
 
 - **`instructors`** — `id`, `username`, `password_hash`, `token_version`
@@ -464,13 +467,18 @@ with the release that added it):
   capped at 200), `section_times` (JSON seconds per section for closed
   visits), `hints_taken`, `revealed_solutions`, `completed_at` (set by the
   server when every section is cleared; the clock stops), `finished_at`
-  (pressed Finish), `section_entered_at`, `joined_at`, `last_seen_at`. Exams
-  add `answers`, `grades` (marks, part marks and comments), `submitted_at`,
-  `auto_submitted`, `resume_hash` (device binding) and `token_version`
-  (bumped when the seat is released). Unique on `(session_id, seat_number)`
+  (pressed Finish), `section_entered_at`, `joined_at`, `last_seen_at`,
+  `name_log` (JSON name corrections `[{ from, to, by, at }]`). Exams
+  add `answers`, `answer_meta` (per key, the last accepted autosave's
+  `{ seq, at, device }`), `grades` (marks, part marks and comments),
+  `submitted_at`, `auto_submitted`, `resume_hash` (device binding) and
+  `token_version` (bumped when the seat is released). Unique on `(session_id, seat_number)`
   and `(session_id, name_key)`.
-- **`exam_answer_events`** — append-only answer history, one row per change
-  (`participant_id`, `question_key`, `response`, `at`).
+- **`exam_answer_events`** — answer history (`participant_id`,
+  `question_key`, `response`, `at`): a row when an answer changed and its
+  last row is 30 s old, when the participant leaves the section, and at
+  hand-in, so the last row of each question is the value handed in (1.20.0;
+  before, every autosave was a row).
 - **`images`** — `id` (random, in URLs), `name` (unique, case-insensitive;
   what templates reference), `mime`, `size`, `width`, `height`, `data`
   (blob), `created_by`, `created_at`.
@@ -531,7 +539,7 @@ instructor who launched it can **change** it (`403 NOT_SESSION_OWNER`).
 | `GET`    | `/auth/me`                                                | Current instructor                                                                                                                                                                                                                                                                                        |
 | `PUT`    | `/auth/password`                                          | `{ current_password, new_password }` → fresh token; revokes older tokens                                                                                                                                                                                                                                  |
 | `GET`    | `/auth/instructors`                                       | Every instructor account with session counts                                                                                                                                                                                                                                                              |
-| `POST`   | `/auth/instructors`                                       | `{ username, password? }` → new account (+ `temporary_password` when generated). Any signed-in instructor                                                                                                                                                                                                 |
+| `POST`   | `/auth/instructors`                                       | `{ username, password? }` → new account (+ `temporary_password` when generated). Admin only (`403 ADMIN_ONLY`)                                                                                                                                                                                            |
 | `POST`   | `/auth/instructors/:id/reset-password`                    | **Admin only.** New temporary password; signs that instructor out everywhere (`403 ADMIN_ONLY` for anyone else)                                                                                                                                                                                           |
 | `DELETE` | `/auth/instructors/:id`                                   | **Admin only.** Remove an account (not yourself); its sessions move to you                                                                                                                                                                                                                                |
 | `GET`    | `/templates`                                              | List (add `?include_archived=1`); includes `session_count`, `active_session_count`, `archived_at`                                                                                                                                                                                                         |
@@ -542,7 +550,7 @@ instructor who launched it can **change** it (`403 NOT_SESSION_OWNER`).
 | `DELETE` | `/templates/:id?permanent=1`                              | Permanently delete; `409` while sessions are active                                                                                                                                                                                                                                                       |
 | `POST`   | `/templates/:id/restore`                                  | Un-archive                                                                                                                                                                                                                                                                                                |
 | `POST`   | `/templates/:id/duplicate`                                | `{ title? }` → a new template (v1) with the same kind, content and variables, titled "… (copy)" by default                                                                                                                                                                                                |
-| `GET`    | `/templates/:id/audit`                                    | Change history (newest first): each entry's `changes` in words and `has_snapshot`, no snapshots                                                                                                                                                                                                         |
+| `GET`    | `/templates/:id/audit`                                    | Change history (newest first): each entry's `changes` in words and `has_snapshot`, no snapshots                                                                                                                                                                                                           |
 | `GET`    | `/templates/:id/audit/:entryId`                           | One history entry with its full `snapshot` (revert)                                                                                                                                                                                                                                                       |
 | `GET`    | `/sessions`                                               | This instructor's sessions (`?scope=all`: everyone's, with `owner` and `can_manage`) with `participant_count`, `template_version`, `update_available`                                                                                                                                                     |
 | `POST`   | `/sessions`                                               | `{ template_id, title?, duration_minutes?, seat_source_session_id? }` → session (snapshot taken; `409` if template archived). Default length: 480 min for a lab, 60 for an exam                                                                                                                           |
@@ -550,7 +558,8 @@ instructor who launched it can **change** it (`403 NOT_SESSION_OWNER`).
 | `POST`   | `/sessions/:id/terminate`                                 | End now; participant tokens rejected immediately. Exams: every exam not yet submitted is handed in as it stands (`auto_submitted` count in the response)                                                                                                                                                  |
 | `POST`   | `/sessions/:id/break`                                     | `{ on: true \| false }` — start / end a class break: section timers pause for everyone (`409` unless active)                                                                                                                                                                                              |
 | `POST`   | `/sessions/:id/extend`                                    | `{ minutes }` added to the later of now / current expiry                                                                                                                                                                                                                                                  |
-| `POST`   | `/sessions/:id/push-template`                             | Copy the template's latest version into the live session                                                                                                                                                                                                                                                  |
+| `POST`   | `/sessions/:id/push-template`                             | Copy the latest version in; `409 LOW_ID_OVERLAP` + `overlap` unless `{ allow_positional }`                                                                                                                                                                                                                |
+| `POST`   | `/sessions/:id/reset-join-limits`                         | Owner only: forget the session's failed joins and lift the per-network lockouts (`join_failures` in the detail lists them)                                                                                                                                                                                |
 | `DELETE` | `/sessions/:id`                                           | Delete session and its participants                                                                                                                                                                                                                                                                       |
 | `GET`    | `/sessions/:id/export`                                    | Full JSON export: `sections[]` + `checkpoints[]` index, per-participant `section_times[]`, `checkpoints[]` (accepted answer + every wrong attempt with timestamps), `hints_opened[]`, `solutions_revealed_list[]`, `captured`, plus a flat chronological `attempts[]` log (works after template deletion) |
 | `GET`    | `/sessions/:id/participants/:pid`                         | One participant in depth: checkpoints with accepted answer + wrong attempts, hints opened, solutions revealed, time per section                                                                                                                                                                           |
@@ -562,10 +571,11 @@ instructor who launched it can **change** it (`403 NOT_SESSION_OWNER`).
 | `DELETE` | `/sessions/:id/participants/:pid`                         | Remove a participant (their device is signed out with `SEAT_REMOVED`)                                                                                                                                                                                                                                     |
 | `POST`   | `/sessions/:id/participants/:pid/release`                 | Exams: let the seat be resumed on another device (signs out the current one with `SEAT_RELEASED`)                                                                                                                                                                                                         |
 | `POST`   | `/sessions/:id/participants/:pid/reopen`                  | Exams: undo a submission while the session is live                                                                                                                                                                                                                                                        |
+| `PUT`    | `/sessions/:id/participants/:pid/name`                    | Owner only, labs and exams, active or ended: `{ first_name, last_name }` — correct a name (join rules); seat and progress kept, formulas follow; `409 NAME_IN_USE` when another seat has it; logged in `name_changes`                                                                                     |
 | `PUT`    | `/sessions/:id/participants/:pid/seat`                    | `{ seat_number }` — give the participant another seat (and so its values); `409 SEAT_IN_USE` when taken                                                                                                                                                                                                   |
 | `GET`    | `/images`                                                 | Image library listing                                                                                                                                                                                                                                                                                     |
 | `POST`   | `/images?name=…[&replace=1]`                              | Upload one image as the raw body (type sniffed; PNG/JPEG/GIF/WebP ≤ 3 MB); `409 IMAGE_EXISTS` unless `replace`                                                                                                                                                                                            |
-| `GET`    | `/images/:id/references`                                  | Templates (archived ones flagged `archived`) and active sessions using the image, by exact file name                                                                                                                                                                                                       |
+| `GET`    | `/images/:id/references`                                  | Templates (archived ones flagged `archived`) and active sessions using the image, by exact file name                                                                                                                                                                                                      |
 | `DELETE` | `/images/:id`                                             | Delete (409 while a template, archived or not, or an active session uses it)                                                                                                                                                                                                                              |
 
 ### Participant (Bearer participant token; every call re-validates the session)
@@ -581,7 +591,7 @@ instructor who launched it can **change** it (`403 NOT_SESSION_OWNER`).
 | `POST` | `/participant/finish`        | Mark the lab complete                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `GET`  | `/participant/exam`          | Exams: the **unlocked** sections (no answers or masks; each section's `items` in order: steps `{ type: 'info' \| 'checklist', title, body, tasks? }` with tick keys, questions with `key`, `number` and an optional `placeholder`; the submit section with `body` + `review`) + the seat's saved responses and ticks, `unlocked_section`, `total_sections`, `submit_section`, `on_break`. After submission: no questions or answers, only `answered_count` |
 | `POST` | `/participant/exam/progress` | Exams: `{ section_index }` — section being viewed (time per section); `403` if locked                                                                                                                                                                                                                                                                                                                                                                      |
-| `PUT`  | `/participant/exam/answer`   | Exams: `{ key, value }` autosave → `{ unlocked_section, section_complete }`; a checklist item (`"2.t0"`, numbered across the section's checklists) takes `true` / `null` (unticking re-locks later sections) (`403` locked section, `409 SUBMITTED` once handed in)                                                                                                                                                                                        |
+| `PUT`  | `/participant/exam/answer`   | Exams: `{ key, value, seq?, client_at?, device? }` autosave (a save older than the stored one for that key is `ignored: true`) → `{ unlocked_section, section_complete }`; a checklist item (`"2.t0"`, numbered across the section's checklists) takes `true` / `null` (unticking re-locks later sections) (`403` locked section, `409 SUBMITTED` once handed in)                                                                                          |
 | `POST` | `/participant/exam/submit`   | Exams: hand in (idempotent); locks responses                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Participant error codes: `SESSION_ENDED`, `SESSION_EXPIRED`, `SEAT_REMOVED`,
@@ -589,9 +599,12 @@ Participant error codes: `SESSION_ENDED`, `SESSION_EXPIRED`, `SEAT_REMOVED`,
 vice versa), `SUBMITTED`. Instructor: `TOKEN_REVOKED`, `VERSION_CONFLICT`.
 
 Rate limits (per minute unless noted): API 300 per identity/IP; library
-images 3000 per IP (they are fetched without a token); join 20 failed
-per IP / 5 min and 300 total per IP / 5 min; login 10 failed per IP / 15 min;
-per seat: checkpoint 30, content/status/solution 120, other actions 120.
+images 3000 per IP (they are fetched without a token); joins: 300 per IP,
+20 failed per IP + room per 5 min (a room's owner can reset them from the
+monitor), 50 failed with codes that are not live rooms per IP per 5 min (a
+live room's code is never refused by that one), failures answer with
+`attempts_left`; login 10 failed per IP / 15 min; per seat: checkpoint 30,
+exam autosaves 300, content/status/solution 120, other actions 120.
 
 ## Configuration
 
@@ -603,23 +616,26 @@ config; **production refuses to start** when secrets are weak/placeholder,
 identical, or when it would create the bootstrap instructor with the default
 password.
 
-| Variable                                                | Default                         | Purpose                                                                                                               |
-| ------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                              | `development`                   | `production` enables the guard rails and JSON logs; the Pi unit forces it                                             |
-| `HOST`                                                  | `127.0.0.1`                     | Bind address. Loopback in dev (Vite proxies) and on the Pi (Caddy proxies); `0.0.0.0` only to expose Node itself      |
-| `PORT`                                                  | `4000`                          | API / server port                                                                                                     |
-| `DB_PATH`                                               | `server/data/vlabs.sqlite`      | SQLite file location (`/var/lib/vlabs/vlabs.sqlite` on the Pi)                                                        |
-| `JWT_INSTRUCTOR_SECRET`                                 | dev value                       | Instructor token key (≥ 32 chars in production)                                                                       |
-| `JWT_PARTICIPANT_SECRET`                                | dev value                       | Participant token key (must differ from the above)                                                                    |
-| `JWT_INSTRUCTOR_TTL` / `JWT_PARTICIPANT_TTL`            | `12h`                           | Token lifetimes; a participant token lasts this long past its session's expiry                                        |
-| `SEED_INSTRUCTOR_USERNAME` / `SEED_INSTRUCTOR_PASSWORD` | `instructor` / `labmanual123`   | Bootstrap instructor, the admin (first run only)                                                                      |
-| `MIN_PASSWORD_LENGTH`                                   | `10`                            | Policy for new passwords (portal and CLI), 1–200                                                                      |
-| `TRUST_PROXY`                                           | unset (`false`)                 | Express `trust proxy`: `1` behind Caddy on the Pi, `true`, a hop count, or CIDR list                                  |
-| `SERVE_PLAIN_HTTP`                                      | `false`                         | Only for TLS-less `http://` access: drops HSTS + `upgrade-insecure-requests`. Not needed on the Pi (Caddy does HTTPS) |
-| `CORS_ORIGINS`                                          | `http://localhost:5173`         | Allowed origins (empty in prod, same-origin)                                                                          |
-| `LOG_LEVEL`                                             | `info` (`silent` in tests)      | `debug                                                                                                                | info | warn | error | silent` |
-| `LOG_FORMAT`                                            | `pretty` (`json` in production) | Log line format                                                                                                       |
-| `EXPIRED_SESSION_GRACE_MINUTES`                         | `60`                            | Expired sessions auto-end after this, freeing their room code                                                         |
+| Variable                                                | Default                         | Purpose                                                                                                                                                               |
+| ------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                              | `development`                   | `production` enables the guard rails and JSON logs; the Pi unit forces it                                                                                             |
+| `HOST`                                                  | `127.0.0.1`                     | Bind address. Loopback in dev (Vite proxies) and on the Pi (Caddy proxies); `0.0.0.0` only to expose Node itself                                                      |
+| `PORT`                                                  | `4000`                          | API / server port                                                                                                                                                     |
+| `DB_PATH`                                               | `server/data/vlabs.sqlite`      | SQLite file location (`/var/lib/vlabs/vlabs.sqlite` on the Pi)                                                                                                        |
+| `JWT_INSTRUCTOR_SECRET`                                 | dev value                       | Instructor token key (≥ 32 chars in production)                                                                                                                       |
+| `JWT_PARTICIPANT_SECRET`                                | dev value                       | Participant token key (must differ from the above)                                                                                                                    |
+| `JWT_INSTRUCTOR_TTL` / `JWT_PARTICIPANT_TTL`            | `12h`                           | Token lifetimes; a participant token lasts this long past its session's expiry                                                                                        |
+| `SEED_INSTRUCTOR_USERNAME` / `SEED_INSTRUCTOR_PASSWORD` | `instructor` / `labmanual123`   | Bootstrap instructor, the admin (first run only)                                                                                                                      |
+| `MIN_PASSWORD_LENGTH`                                   | `10`                            | Policy for new passwords (portal and CLI), 1–200                                                                                                                      |
+| `TRUST_PROXY`                                           | unset (`false`)                 | Express `trust proxy`: `1` behind Caddy on the Pi, `true`, a hop count, or CIDR list                                                                                  |
+| `SERVE_PLAIN_HTTP`                                      | `false`                         | Only for TLS-less `http://` access: drops HSTS + `upgrade-insecure-requests`. Not needed on the Pi (Caddy does HTTPS)                                                 |
+| `CORS_ORIGINS`                                          | `http://localhost:5173`         | Allowed origins (empty in prod, same-origin)                                                                                                                          |
+| `LOG_LEVEL`                                             | `info` (`silent` in tests)      | `debug                                                                                                                                                                | info | warn | error | silent` |
+| `LOG_FORMAT`                                            | `pretty` (`json` in production) | Log line format                                                                                                                                                       |
+| `EXPIRED_SESSION_GRACE_MINUTES`                         | `60`                            | Expired sessions auto-end after this, freeing their room code                                                                                                         |
+| `DB_SYNCHRONOUS`                                        | `FULL`                          | SQLite durability, WAL either way: `FULL` fsyncs every commit; `NORMAL` is faster on SD cards and can lose the last moments of writes on a power cut (never corrupts) |
+| `CLOCK_SYNC_CHECK`                                      | `on` in production              | Refuse to launch sessions (`409 CLOCK_UNSYNCED`, unless confirmed) while the system clock is not NTP-synchronised                                                     |
+| `LOG_EVENT_LOOP`                                        | unset                           | `1`: log the event loop's lag (p50/p99/max) every 10 s, for load tests (`load/README.md`)                                                                             |
 
 A numeric setting that cannot be used (`MIN_PASSWORD_LENGTH=abc`, a port out
 of range) falls back to its default, and the server warns about it at
@@ -630,7 +646,7 @@ start-up.
 ```bash
 npm test                # from the repo root: server + client suites
 cd server && npm test   # unit + HTTP integration tests (node:test, no extra deps)
-cd client && npm test     # format + Studio unit tests (node:test)
+cd client && npm test   # format, editor, autosave and zip unit tests (node:test)
 npm run lint            # ESLint across server, client and shared
 npm run format          # Prettier write (repo root); format:check runs in CI
 ```
@@ -668,9 +684,14 @@ Suites, all under Node's built-in test runner:
   lossless Markdown/JSON round-trips for labs and exams, code fences,
   multi-line hints, escapes, alternatives and the bundled samples.
 - **`client/tests/format.test.js`** — CSV exports (formula neutralising).
-- **`client/tests/studio.test.js`** — the Template Studio's CSP-safe handler
-  interpreter, every handler the Studio writes, and that it runs on the
-  shared modules (no `eval`, no copy of the rules).
+- **`client/tests/editorState.test.js`**, **`editorParity.test.js`** — the
+  template editor's state (load, edit with undo/redo, validate, save,
+  conflict, revert, import/export) and that it runs on the shared modules
+  (no `eval`, no copy of the rules, no frame or message bridge).
+- **`client/tests/answerSaver.test.js`**, **`zip.test.js`**,
+  **`safePath.test.js`**, **`markdownSnapshot.test.js`** — exam autosave
+  (debounce, one request in flight, offline queue), `.zip` package limits,
+  the redirect guard, and Markdown rendering pinned across `marked` upgrades.
 
 `.github/workflows/ci.yml` runs lint + format check, both test suites with
 `npm audit`, a client production build, and a bare-metal production smoke test
@@ -738,7 +759,8 @@ Per the spec's deployment section:
 ```
 vLabs/
 ├── package.json             # root scripts: setup, dev, build, start, test, lint, format
-├── scripts/                 # dev.js (`npm run dev`: API + Vite), lint-studio.js
+├── scripts/                 # dev.js (`npm run dev`: API + Vite)
+├── load/                    # k6 load tests (join storm, exam autosave) + README
 ├── .env.example             # dev config; the Pi uses /etc/vlabs/vlabs.env
 ├── deploy/pi/               # Raspberry Pi: install.sh, update.sh, uninstall.sh,
 │                            # backup.sh, vlabs-cli.sh, export-root-cert.sh,
@@ -747,9 +769,9 @@ vLabs/
 ├── DEPLOYMENT.md            # Pi runbook + later hosted deployment
 ├── CHANGES.md               # change log, with upgrade notes per release
 ├── docs/                    # authoring guides, production readiness,
-│                            # screenshots, offline Template Studio (one file)
+│                            # screenshots
 ├── .github/                 # CI workflow + Dependabot
-├── shared/                  # used by the server, the portal and the Studio
+├── shared/                  # used by the server and the portal (editor included)
 │   ├── template-schema.js   # canonical lab shape, limits, masks, placeholder checks
 │   ├── templating.js        # formulas, placeholders, answers (per-seat rendering)
 │   ├── template-format.js   # lab Markdown/JSON
@@ -757,7 +779,8 @@ vLabs/
 │   ├── lab-progress.js      # optional sections, what counts towards progress
 │   └── validate-template.js, validate-exam.js   # what a save must pass
 ├── server/                  # Express + SQLite API
-│   ├── scripts/             # instructors.js, backup.js (run via vlabs-cli.sh on the Pi)
+│   ├── scripts/             # instructors.js, backup.js (run via vlabs-cli.sh on the Pi),
+│   │                        # fsync-bench.mjs (storage speed, load/README.md)
 │   ├── src/
 │   │   ├── app.js           # express app (helmet, cors, logging, static SPA)
 │   │   ├── index.js         # entrypoint: prod guards, sweeps, graceful shutdown
@@ -770,12 +793,12 @@ vLabs/
 │   │                        # images, server
 │   └── tests/               # unit tests + HTTP integration tests
 └── client/                  # React + Vite SPA
-    ├── tests/               # format + Studio unit tests (node:test)
-    ├── studio/              # vLabs Template Studio: sources + build (in-app and offline)
+    ├── tests/               # format, editor, autosave, zip unit tests (node:test)
     └── src/
         ├── pages/           # Join (default), Lab, Exam, Dashboard, Templates,
         │                    # TemplateEditor, SessionMonitor, InstructorLogin, Admin
-        ├── components/      # lab and exam views, monitors, drawers, admin/, editor/
+        ├── components/      # lab and exam views, monitors, drawers, admin/, editor/,
+        │                    # studio/ (the template editor's views and state)
         ├── hooks/           # instructor API helper, countdown
         ├── context/         # AuthContext, ThemeContext (light/dark)
         ├── lib/             # markdown, format (CSV), files, datetime, rowLink
