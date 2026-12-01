@@ -23,7 +23,7 @@ public/internet deployment needs the extra items marked **(hosted)**.
 
 1.20.0 was written in an environment without the npm registry, so its new
 dependency versions (Express 5, express-rate-limit 8, bcryptjs 3, Vite 8 with
-@vitejs/plugin-react 6, react-router 7, ESLint 10) are exercised by the tests
+@vitejs/plugin-react 6, react-router 7) are exercised by the tests
 on a developer machine and in CI, not here. Rows marked _to run_ are for the
 release PR.
 
@@ -31,7 +31,7 @@ release PR.
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Server test suite (`npm test --prefix server`)                         | 149 tests; all pass on the old dependency set except the Express-5-only SPA test; _to run_ on the new set    |
 | Client test suite (`npm test --prefix client`)                         | 61 / 61 pass (Markdown snapshot also checked against marked 18)                                              |
-| Lint and format check (as CI)                                          | Clean with ESLint 9 plus ESLint 10's new recommended rules; _to run_ on ESLint 10                            |
+| Lint and format check (as CI)                                          | Clean (ESLint 9; eslint-plugin-react does not support ESLint 10 yet)                                        |
 | Client production build (Vite 8)                                       | _to run_ (the bundle graph was checked with esbuild: the editor is only in its lazy chunk)                   |
 | Upgrade: a database written by 1.18.1 (schema 12) started on 1.20.0     | Migrations 13–15 run; integrity and foreign-key checks ok; the app works on it (`migrations.test.js`)        |
 | Browser checks: participant lab and exam, monitors, native editor, light and dark | _to run_                                                                                          |

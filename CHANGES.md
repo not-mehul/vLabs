@@ -1178,7 +1178,7 @@ The 1.19.0 audit fixes below (PR #49) are part of it.
 - **Dependencies**: Express 5, express-rate-limit 8, bcryptjs 3, dotenv 18,
   marked 18, Vite 8 with @vitejs/plugin-react 6, react-router 7 (clears its
   advisories; the sign-in return path also has its own redirect guard),
-  ESLint 10 tooling; Tailwind, JSZip and the Studio's build tooling removed.
+  dev tooling (ESLint stays on 9 until eslint-plugin-react supports 10); Tailwind, JSZip and the Studio's build tooling removed.
 
 ### Upgrading
 
