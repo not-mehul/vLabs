@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { api, ApiError, participantSession, clockOffset, resumeKeys } from '../api.js';
 import { useCountdown } from '../hooks/useCountdown.js';
@@ -298,9 +298,14 @@ export default function Exam() {
     }
   }
 
+  // Each section opens at its top, once it is on the page (see Lab.jsx).
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+
   function goTo(next) {
-    setView(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (next === view) window.scrollTo(0, 0);
+    else setView(next);
   }
 
   function logout() {

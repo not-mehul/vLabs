@@ -241,9 +241,22 @@ export const api = {
   serverAddresses: (token) => request('/server/addresses', { token }),
   /** { synced: true | false | null, source, checked_at, server_time } */
   serverClock: (token) => request('/server/clock', { token }),
-  /** Start (on: true) or end (on: false) a class-wide break. */
-  setBreak: (token, id, on) =>
-    request(`/sessions/${id}/break`, { method: 'POST', body: { on }, token }),
+  /**
+   * Start (on: true) or end (on: false) a class-wide break. `message` is shown
+   * to participants; on: true during a running break changes it.
+   */
+  setBreak: (token, id, on, message) =>
+    request(`/sessions/${id}/break`, {
+      method: 'POST',
+      body: message === undefined ? { on } : { on, message },
+      token,
+    }),
+  /** Labs: the instructor has dealt with a participant's "Call instructor" request. */
+  answerHelp: (token, sessionId, participantId) =>
+    request(`/sessions/${sessionId}/participants/${participantId}/help`, {
+      method: 'DELETE',
+      token,
+    }),
   removeParticipant: (token, sessionId, participantId) =>
     request(`/sessions/${sessionId}/participants/${participantId}`, { method: 'DELETE', token }),
   /** Labs: clear a checkpoint for a stuck participant (value: a pattern answer it saves). */
@@ -357,6 +370,8 @@ export const api = {
     }),
   finish: (token) => request('/participant/finish', { method: 'POST', token }),
   status: (token) => request('/participant/status', { token }),
+  /** Labs: "Call instructor" (on: true) or cancel it (on: false). */
+  requestHelp: (token, on) => request('/participant/help', { method: 'POST', body: { on }, token }),
 
   /* ------------------------------ Exam (participant) --------------------- */
 

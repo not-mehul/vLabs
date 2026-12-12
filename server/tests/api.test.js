@@ -1039,8 +1039,8 @@ test('template audit log is append-only (immutability triggers)', () => {
   assert.throws(() => db.prepare('DELETE FROM template_audit WHERE id = 1').run(), /append-only/);
 });
 
-test('database schema version is recorded (migration 15: name corrections)', () => {
-  assert.equal(db.pragma('user_version', { simple: true }), 15);
+test('database schema version is recorded (migration 16: help requests)', () => {
+  assert.equal(db.pragma('user_version', { simple: true }), 16);
   const sessionCols = db
     .prepare('PRAGMA table_info(sessions)')
     .all()
@@ -1342,4 +1342,83 @@ test('an instructor can unlock a stuck checkpoint; a skipped optional section is
   const d2 = await call(`/api/sessions/${sid}`, { token: instructorToken });
   assert.deepEqual(d2.data.participants[0].sections_done, [true, true, true]);
   assert.equal(d2.data.section_distribution[2].seats_past, 1);
+});
+
+test('break message: shown to participants, editable during the break, kept for the next one', async () => {
+  const s = await call('/api/sessions', {
+    method: 'POST',
+    token: instructorToken,
+    body: { template_id: templateId },
+  });
+  const j = await call('/api/participant/join', {
+    method: 'POST',
+    body: { room_code: s.data.room_code, first_name: 'Break', last_name: 'Time' },
+  });
+  const brk = (body) =>
+    call(`/api/sessions/${s.data.id}/break`, { method: 'POST', token: instructorToken, body });
+  const status = async () => (await call('/api/participant/status', { token: j.data.token })).data;
+
+  const on = await brk({ on: true, message: '  Lunch. Back at 13:00.  ' });
+  assert.equal(on.data.break_message, 'Lunch. Back at 13:00.');
+  let st = await status();
+  assert.equal(st.on_break, true);
+  assert.equal(st.break_message, 'Lunch. Back at 13:00.');
+  assert.equal(st.break_started_at, on.data.break_started_at);
+
+  // Editing keeps the same break (participants' timers are not touched).
+  const edited = await brk({ on: true, message: 'Lunch. Back at 13:15.' });
+  assert.equal(edited.data.break_message, 'Lunch. Back at 13:15.');
+  assert.equal(edited.data.break_started_at, on.data.break_started_at);
+  assert.equal((await brk({ on: true, message: 42 })).status, 400);
+  assert.equal((await brk({ on: true, message: 'x'.repeat(500) })).data.break_message.length, 280);
+
+  const off = await brk({ on: false });
+  assert.equal(off.data.on_break, false);
+  assert.equal(off.data.break_message, '');
+  assert.equal(off.data.last_break_message, 'x'.repeat(280), 'prefills the next break');
+  st = await status();
+  assert.equal(st.on_break, false);
+  assert.equal(st.break_message, '');
+});
+
+test('call instructor: a participant asks for help, the monitor shows it, the instructor answers', async () => {
+  const s = await call('/api/sessions', {
+    method: 'POST',
+    token: instructorToken,
+    body: { template_id: templateId },
+  });
+  const j = await call('/api/participant/join', {
+    method: 'POST',
+    body: { room_code: s.data.room_code, first_name: 'Help', last_name: 'Me' },
+  });
+  const ask = (on) =>
+    call('/api/participant/help', { method: 'POST', token: j.data.token, body: { on } });
+  const monitor = async () =>
+    (await call(`/api/sessions/${s.data.id}`, { token: instructorToken })).data.participants[0];
+  const status = async () => (await call('/api/participant/status', { token: j.data.token })).data;
+
+  assert.equal((await ask('yes')).status, 400);
+  const first = await ask(true);
+  assert.equal(first.status, 200);
+  assert.ok(first.data.help_requested_at);
+  // Asking again keeps the original time: the queue is first come, first served.
+  assert.equal((await ask(true)).data.help_requested_at, first.data.help_requested_at);
+  assert.equal((await status()).help_requested_at, first.data.help_requested_at);
+
+  const p = await monitor();
+  assert.equal(p.help_requested_at, first.data.help_requested_at);
+  assert.ok(p.help_waiting_seconds >= 0);
+
+  const answered = await call(`/api/sessions/${s.data.id}/participants/${p.id}/help`, {
+    method: 'DELETE',
+    token: instructorToken,
+  });
+  assert.equal(answered.status, 200);
+  assert.equal((await monitor()).help_requested_at, null);
+  assert.equal((await status()).help_requested_at, null);
+
+  // The participant can cancel their own request.
+  await ask(true);
+  assert.equal((await ask(false)).data.help_requested_at, null);
+  assert.equal((await monitor()).help_requested_at, null);
 });

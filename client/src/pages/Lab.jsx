@@ -1,10 +1,20 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { api, ApiError, participantSession, clockOffset } from '../api.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import StepCard from '../components/StepCard.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import Icon from '../components/Icon.jsx';
+import CallInstructor from '../components/CallInstructor.jsx';
+
+const NO_BREAK = Object.freeze({ on: false, message: '', key: '' });
+
+/** Break state from /content or /status; `key` changes with a new break or an edited message. */
+function breakNoticeOf(res) {
+  if (!res.on_break) return NO_BREAK;
+  const message = String(res.break_message || '');
+  return { on: true, message, key: `${res.break_started_at || ''}|${message}` };
+}
 
 export default function Lab() {
   const location = useLocation();
@@ -34,9 +44,18 @@ export default function Lab() {
   const [remoteFinished, setRemoteFinished] = useState(false);
   const [updatedNotice, setUpdatedNotice] = useState(false);
   const [offsetMs, setOffsetMs] = useState(0);
-  const [onBreak, setOnBreak] = useState(false);
+  const [breakNotice, setBreakNotice] = useState(NO_BREAK);
+  // The break banner the participant dismissed (its key), so it stays hidden
+  // until a new break starts or the instructor edits the message.
+  const [dismissedBreak, setDismissedBreak] = useState('');
+  // When this seat asked for the instructor ("Call instructor"); null: no request open.
+  const [helpAt, setHelpAt] = useState(null);
   const initialisedRef = useRef(false);
   const reportedRef = useRef(-1);
+  // The section title gets focus after Next / Previous / the stepper (the
+  // button pressed is removed with the old section).
+  const titleRef = useRef(null);
+  const focusTitleRef = useRef(false);
   const versionRef = useRef(null);
   // Checkpoints cleared at the last status poll: a rise the participant did not
   // cause (an instructor unlock) reloads the manual.
@@ -60,7 +79,8 @@ export default function Lab() {
       setData(res);
       setLiveExpiry(res.expires_at);
       setOffsetMs(clockOffset(res.server_time));
-      setOnBreak(Boolean(res.on_break));
+      setBreakNotice(breakNoticeOf(res));
+      setHelpAt(res.help_requested_at || null);
       setError('');
       // Keep the persisted session's expiry fresh so resume shows the right time.
       participantSession.set({
@@ -108,7 +128,8 @@ export default function Lab() {
       const res = await api.status(token);
       setLiveExpiry(res.expires_at);
       setOffsetMs(clockOffset(res.server_time));
-      setOnBreak(Boolean(res.on_break));
+      setBreakNotice(breakNoticeOf(res));
+      setHelpAt(res.help_requested_at || null);
       if (res.finished) setRemoteFinished(true);
       setError('');
       const cleared = res.checkpoints_cleared;
@@ -180,6 +201,23 @@ export default function Lab() {
     [token],
   );
 
+  const toggleHelp = useCallback(
+    async (on) => {
+      try {
+        const res = await api.requestHelp(token, on);
+        setHelpAt(res.help_requested_at || null);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 403 || err.status === 401)) {
+          participantSession.clear();
+          setEnded({ reason: err.message });
+        } else {
+          setError(err.message || 'Could not reach your instructor. Raise your hand instead.');
+        }
+      }
+    },
+    [token],
+  );
+
   const handleFinish = useCallback(async () => {
     try {
       await api.finish(token);
@@ -191,10 +229,26 @@ export default function Lab() {
     window.scrollTo({ top: 0 });
   }, [token]);
 
+  // Every section opens at its top. This runs after React has put the new
+  // section on the page and before it is painted. A smooth scroll started
+  // from the click handler (as before) was cut short when the page's height
+  // changed under it, leaving the participant part-way down the section.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    if (focusTitleRef.current) {
+      focusTitleRef.current = false;
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [view]);
+
   function goTo(next) {
+    if (next === view) {
+      window.scrollTo(0, 0);
+      return;
+    }
     setDir(next > view ? 'next' : 'prev');
+    focusTitleRef.current = true;
     setView(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function logout() {
@@ -239,6 +293,9 @@ export default function Lab() {
   const isLast = view === total - 1;
   const allDone = Boolean(data?.completed);
   const finished = finishedLocal || data?.finished || remoteFinished;
+  // The break banner is for participants still working on the lab.
+  const breakActive = breakNotice.on && !finished;
+  const showBreak = breakActive && dismissedBreak !== breakNotice.key;
 
   // Completion screen: shown once the lab is finished (unless reviewing).
   if (finished && !reviewing) {
@@ -279,6 +336,16 @@ export default function Lab() {
                 <Icon name="check-circle" size={15} /> Summary
               </button>
             )}
+            {breakActive && !showBreak && (
+              <button
+                className="btn btn--ghost btn--sm break-pill"
+                onClick={() => setDismissedBreak('')}
+                title="Show the break message again"
+              >
+                <Icon name="coffee" size={15} /> <span className="break-pill__label">On break</span>
+              </button>
+            )}
+            {!finished && <CallInstructor requestedAt={helpAt} onToggle={toggleHelp} />}
             <span
               className={`lab__timer ${remaining === 'expired' ? 'is-warn' : ''}`}
               role="timer"
@@ -342,18 +409,36 @@ export default function Lab() {
             {completed} / {counting} complete
           </span>
         </div>
+
+        {/* Break message, at the top while the participant is still working.
+            The wrapper is always present so the banner's arrival is announced. */}
+        <div aria-live="polite">
+          {showBreak && (
+            <div className="banner banner--info lab__break" role="status">
+              <span className="lab__break-text">
+                <strong>
+                  <Icon name="coffee" size={15} /> Break
+                </strong>
+                <span className="lab__break-message">
+                  {breakNotice.message || 'Your instructor has paused the class.'}
+                </span>
+                <span className="lab__break-note">
+                  Time on this section isn&apos;t counted until the break ends.
+                </span>
+              </span>
+              <button
+                className="btn btn--xs btn--ghost"
+                onClick={() => setDismissedBreak(breakNotice.key)}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <main className="lab__content">
         <div aria-live="polite">
-          {onBreak && (
-            <div className="banner banner--info lab__notice" role="status">
-              <span>
-                <strong>Break.</strong> Your instructor has paused the class — time on this section
-                isn&apos;t counted until the break ends.
-              </span>
-            </div>
-          )}
           {error && <p className="form__error lab__error">{error}</p>}
           {updatedNotice && (
             <div className="banner banner--info lab__notice">
@@ -381,7 +466,9 @@ export default function Lab() {
                 )}
                 {flags[view]?.done && <span className="tag tag--done">Completed</span>}
               </span>
-              <h1 className="section-head__title">{section.title}</h1>
+              <h1 className="section-head__title" ref={titleRef} tabIndex={-1}>
+                {section.title}
+              </h1>
             </div>
 
             {section.steps.map((step) => (

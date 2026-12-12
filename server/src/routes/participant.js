@@ -42,6 +42,18 @@ const router = Router();
 
 const MAX_PARTICIPANTS = 100;
 
+/** The class break as participants see it: whether one is on, and the instructor's message. */
+function breakNotice(session) {
+  const running = currentBreak(breaksOf(session));
+  return {
+    on_break: Boolean(running),
+    // With the message, identifies what the participant dismissed: a new
+    // break or an edited message shows the banner again.
+    break_started_at: running ? running.start : null,
+    break_message: running?.message || '',
+  };
+}
+
 const q = {
   sessionByCode: db.prepare('SELECT * FROM sessions WHERE room_code = ? AND is_active = 1'),
   byName: db.prepare('SELECT * FROM participants WHERE session_id = ? AND name_key = ?'),
@@ -55,6 +67,9 @@ const q = {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ),
   setResume: db.prepare('UPDATE participants SET resume_hash = ? WHERE id = ?'),
+  setHelp: db.prepare(
+    'UPDATE participants SET help_requested_at = ?, last_seen_at = ? WHERE id = ?',
+  ),
 };
 
 /**
@@ -337,7 +352,8 @@ router.get('/content', contentLimiter, (req, res) => {
     expires_at: req.session.expires_at,
     // Lets the client correct its countdown for device clock skew.
     server_time: nowIso(),
-    on_break: Boolean(currentBreak(breaksOf(req.session))),
+    ...breakNotice(req.session),
+    help_requested_at: p.help_requested_at || null,
     template_version: req.session.template_version,
     sections: rendered,
   });
@@ -565,6 +581,33 @@ router.post('/finish', actionLimiter, (req, res) => {
 });
 
 /**
+ * POST /api/participant/help
+ * Body: { on: true | false }. "Call instructor": puts the seat in the lab
+ * monitor's help queue, or takes it out (the participant cancelled). Asking
+ * again while a request is open keeps its original time, so the queue stays
+ * first come, first served. The instructor clears it with
+ * DELETE /api/sessions/:id/participants/:pid/help.
+ */
+router.post('/help', actionLimiter, (req, res) => {
+  const on = req.body?.on;
+  if (on !== true && on !== false) throw httpError(400, 'on must be true or false');
+  const p = req.participant;
+  const now = nowIso();
+  const at = on ? p.help_requested_at || now : null;
+  if (at !== (p.help_requested_at || null)) {
+    q.setHelp.run(at, now, p.id);
+    log.info(on ? 'participant.help.requested' : 'participant.help.cancelled', {
+      participant: p.id,
+      session: req.session.id,
+    });
+  } else {
+    touchSeat(p.id, now);
+  }
+  noStore(res);
+  res.json({ help_requested_at: at });
+});
+
+/**
  * GET /api/participant/status
  * Lightweight liveness poll. Doubles as the presence heartbeat (updates
  * last_seen_at) and lets the client keep the countdown fresh (instructor "+30"),
@@ -582,7 +625,8 @@ router.get('/status', contentLimiter, (req, res) => {
     kind: req.session.kind || 'lab',
     expires_at: req.session.expires_at,
     server_time: now,
-    on_break: Boolean(currentBreak(breaksOf(req.session))),
+    ...breakNotice(req.session),
+    help_requested_at: p.help_requested_at || null,
     completed: Boolean(p.completed_at),
     finished: Boolean(p.finished_at),
     submitted: Boolean(p.submitted_at),
