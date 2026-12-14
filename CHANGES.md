@@ -1249,3 +1249,6 @@ and `last_break_message`; lab participants add `help_requested_at` and
   went red on `main`. The root `package.json` and lockfile are the 1.21.0
   ones again; Dependabot now skips major ESLint updates until
   eslint-plugin-react supports 10. App dependencies are unchanged.
+- CI: `actions/checkout` and `actions/setup-node` v4 → v7. The v4 actions
+  target Node 20, which GitHub has deprecated on its runners (every job
+  warned); v7 runs on Node 24. The jobs' own Node stays 22, as on the Pi.
