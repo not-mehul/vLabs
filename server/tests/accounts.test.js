@@ -309,6 +309,7 @@ test('every instructor can open any session read-only; only its owner can change
     ['POST', `/api/sessions/${sid}/break`, { on: true }],
     ['POST', `/api/sessions/${sid}/push-template`],
     ['PUT', `/api/sessions/${sid}/participants/${pid}/seat`, { seat_number: 5 }],
+    ['DELETE', `/api/sessions/${sid}/participants/${pid}/help`],
     ['DELETE', `/api/sessions/${sid}/participants/${pid}`],
     ['DELETE', `/api/sessions/${sid}`],
   ]) {

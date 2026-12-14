@@ -60,6 +60,13 @@ test('a schema-12 (1.18.1) database migrates to the latest schema intact', async
   assert.deepEqual(db.prepare('SELECT DISTINCT answer_meta FROM participants').all(), [
     { answer_meta: '{}' },
   ]);
+  // 16: Call instructor requests (none open after an upgrade).
+  assert.ok(columns('participants').includes('help_requested_at'));
+  assert.equal(
+    db.prepare('SELECT COUNT(*) AS n FROM participants WHERE help_requested_at IS NOT NULL').get()
+      .n,
+    0,
+  );
 
   // The data written by 1.18.1 is all there.
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM participants').get().n, 3);

@@ -24,6 +24,8 @@ import NameEdit, { NameChanges } from '../components/NameEdit.jsx';
 import SectionFlow, { timeRowClass, timeAgainst } from '../components/SectionFlow.jsx';
 import JoinFailures from '../components/JoinFailures.jsx';
 import SectionDrawer from '../components/SectionDrawer.jsx';
+import BreakControl from '../components/BreakControl.jsx';
+import HelpQueue from '../components/HelpQueue.jsx';
 
 function CopyCode({ code }) {
   const [copied, setCopied] = useState(false);
@@ -470,8 +472,13 @@ export default function SessionMonitor() {
       okMessage: 'Join limits reset: everyone can try joining again.',
     });
 
-  // Class-wide break: section timers pause for everyone until it ends.
-  const toggleBreak = () => act((t) => api.setBreak(t, id, !data.on_break));
+  // Class-wide break: section timers pause for everyone until it ends. The
+  // message (optional) is shown at the top of every lab still in progress.
+  const saveBreak = (on, message) => act((t) => api.setBreak(t, id, on, message));
+  const endBreak = () => saveBreak(false);
+
+  // "Call instructor": mark a participant's request as dealt with.
+  const answerHelp = (p) => act((t) => api.answerHelp(t, id, p.id));
 
   // A push whose new version keeps under half of this session's ids would
   // match most work by position: the server says so (409 LOW_ID_OVERLAP) and
@@ -742,14 +749,13 @@ export default function SessionMonitor() {
             </div>
             {manage && (
               <div className="monitor-bar__group">
-                <button
-                  className={`btn btn--sm ${data.on_break ? 'btn--primary' : 'btn--ghost'}`}
-                  onClick={toggleBreak}
-                  disabled={busy}
-                  title="Pause every participant's section timer (e.g. lunch); press again to resume"
-                >
-                  {data.on_break ? 'End break' : 'Start break'}
-                </button>
+                <BreakControl
+                  onBreak={data.on_break}
+                  message={data.break_message}
+                  lastMessage={data.last_break_message}
+                  busy={busy}
+                  onSave={saveBreak}
+                />
               </div>
             )}
           </>
@@ -784,9 +790,16 @@ export default function SessionMonitor() {
             <strong>On break</strong> since {formatDateTime(data.break_started_at)} — section timers
             are paused for everyone and resume when the break ends. The session countdown keeps
             running (+30 min if you need it).
+            {data.break_message ? (
+              <span className="monitor-break__message">Participants see: {data.break_message}</span>
+            ) : (
+              <span className="monitor-break__message muted">
+                Participants see the standard break notice.
+              </span>
+            )}
           </span>
           {manage && (
-            <button className="btn btn--sm btn--primary" onClick={toggleBreak} disabled={busy}>
+            <button className="btn btn--sm btn--primary" onClick={endBreak} disabled={busy}>
               End break
             </button>
           )}
@@ -797,6 +810,14 @@ export default function SessionMonitor() {
         <ExamMonitor data={data} sessionId={id} onChanged={refresh} />
       ) : (
         <>
+          <HelpQueue
+            participants={data.participants}
+            sections={data.section_distribution}
+            canAnswer={manage && active}
+            busy={busy}
+            onOpen={setSelected}
+            onAnswer={answerHelp}
+          />
           <SectionFlow data={data} onSelect={setSectionOpen} />
 
           <div className="panel">
@@ -846,6 +867,11 @@ export default function SessionMonitor() {
                         </td>
                         <td className="table__primary">
                           {p.name}
+                          {p.help_requested_at && (
+                            <span className="tag tag--help" title="Pressed Call instructor">
+                              <Icon name="bell" size={12} /> needs help
+                            </span>
+                          )}
                           {p.lab_seat === null && (
                             <span className="tag" title="No one by this name in the linked lab">
                               not in lab

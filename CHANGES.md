@@ -1,6 +1,6 @@
 # vLabs — change log
 
-Newest entry at the bottom (1.19.0). The first section is the original code
+Newest entry at the bottom (1.21.0). The first section is the original code
 review change set, kept for the record.
 
 ## 1.1.0 — code review change set
@@ -1207,3 +1207,36 @@ API changes for scripts that call vLabs directly:
   exports carry `name_changes`; export section indexes carry `optional`, and
   the CSV time column of an optional section ends in `_optional`.
 - New settings: `DB_SYNCHRONOUS`, `CLOCK_SYNC_CHECK`, `LOG_EVENT_LOOP`.
+
+## 1.21.0 — break message, Call instructor, sections open at the top
+
+- **Break message.** **Start break** asks for a message (prefilled with the
+  last one), shown at the top of every lab still in progress, e.g. _Lunch
+  break. We start again at 1:00 PM._ Participants can dismiss it; **On
+  break** in their header shows it again. **Edit message** changes it during
+  the break and shows it again to everyone. Leave it empty for the standard
+  notice. Stored on the break (`sessions.breaks[].message`); no migration.
+- **Call instructor** (labs). A button in the participant's header puts them
+  in a **needs help** panel at the top of the lab monitor, longest wait
+  first, with the section they are on and how long they have waited.
+  **Mark helped** clears it (the session's owner); pressing the button again
+  cancels it. A new request plays a short chime (**Sound on/off**) and shows
+  the count in the tab title. The participants table tags them **needs
+  help**. Migration 16 adds `participants.help_requested_at`.
+- **Fixed: a new section could open part-way down the page.** Next,
+  Previous and the stepper started a smooth scroll before the new section
+  was on the page; the change in page height could stop it. Sections (labs
+  and exams) now open at the top every time, and focus moves to the
+  section's title.
+
+### Upgrading
+
+`deploy/pi/update.sh` as usual. Migration 16 runs on start.
+
+API: `POST /sessions/:id/break` takes an optional `message`, and with
+`on: true` during a break changes it; session detail adds `break_message`
+and `last_break_message`; lab participants add `help_requested_at` and
+`help_waiting_seconds`. New: `POST /participant/help`, `DELETE
+/sessions/:id/participants/:pid/help`. `/participant/content` and
+`/participant/status` add `break_message`, `break_started_at` and
+`help_requested_at`.

@@ -54,6 +54,20 @@ const P = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  // Call the instructor — a bell
+  bell: (
+    <>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2Z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </>
+  ),
+  // Class break — a cup
+  coffee: (
+    <>
+      <path d="M5 9.5h11V14a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14V9.5Z" />
+      <path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5V6M12 3.5V6" />
+    </>
+  ),
   'check-circle': (
     <>
       <circle cx="12" cy="12" r="8.5" />

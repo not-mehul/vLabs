@@ -86,6 +86,7 @@ const q = {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
   ),
   byId: db.prepare('SELECT * FROM sessions WHERE id = ?'),
+  clearHelp: db.prepare('UPDATE participants SET help_requested_at = NULL WHERE id = ?'),
   // LEFT JOIN: the master template may have been archived or deleted since;
   // the session's own copy is authoritative for content and title.
   // Any instructor may READ any session (shared monitors, read-only); only
@@ -229,6 +230,9 @@ function sectionFlow(sections, views, extra = () => ({})) {
   }));
 }
 
+/** Longest break message kept (client/src/components/BreakControl.jsx). */
+const MAX_BREAK_MESSAGE = 280;
+
 /** Break state of a session for API responses. */
 function breakView(row) {
   const breaks = breaksOf(row);
@@ -236,6 +240,10 @@ function breakView(row) {
   return {
     on_break: Boolean(running),
     break_started_at: running ? running.start : null,
+    // What participants see at the top of their lab during the break.
+    break_message: running?.message || '',
+    // Prefills the next break's message (the same lunch note every day).
+    last_break_message: breaks.length ? breaks[breaks.length - 1].message || '' : '',
     break_total_seconds: totalBreakSeconds(breaks),
   };
 }
@@ -319,6 +327,9 @@ function participantView(p, sections, breaks = []) {
     seconds_since_seen: secondsSinceSeen,
     // Names corrected by an instructor: [{ from, to, by, at }].
     name_changes: jsonArray(p.name_log),
+    // "Call instructor": when they asked, and how long they have waited.
+    help_requested_at: p.help_requested_at || null,
+    help_waiting_seconds: p.help_requested_at ? secondsBetween(p.help_requested_at, now) : null,
   };
 }
 
@@ -625,6 +636,26 @@ router.put('/:id/participants/:pid/seat', (req, res) => {
     });
   }
   res.json({ seat_number: seat });
+});
+
+/**
+ * DELETE /api/sessions/:id/participants/:pid/help — LAB sessions: the
+ * instructor has dealt with a participant's "Call instructor" request.
+ * Idempotent. Owner only, like every other change to a session.
+ */
+router.delete('/:id/participants/:pid/help', (req, res) => {
+  const row = ownedOr404(req);
+  if (isExam(row)) throw httpError(409, 'Only lab participants can call the instructor');
+  const p = participantOr404(req, row);
+  if (p.help_requested_at) {
+    q.clearHelp.run(p.id);
+    log.info('participant.help.answered', {
+      session: row.id,
+      participant: p.id,
+      instructor: req.instructor.id,
+    });
+  }
+  res.json({ ok: true });
 });
 
 /**
@@ -971,27 +1002,43 @@ router.get('/:id', (req, res) => {
 });
 
 /**
- * POST /api/sessions/:id/break — body { on: true | false }. Starts or ends a
- * class-wide break. Time inside a break is excluded from every participant's
- * section time and total time; when it ends the counters resume for everyone.
- * The session's expiry is NOT extended (use +30 min if needed).
+ * POST /api/sessions/:id/break — body { on: true | false, message? }. Starts
+ * or ends a class-wide break. Time inside a break is excluded from every
+ * participant's section time and total time; when it ends the counters
+ * resume for everyone. The session's expiry is NOT extended (use +30 min if
+ * needed).
+ *
+ * `message` (optional, ≤ 280 characters) is shown to participants at the top
+ * of their lab. With `on: true` during a running break it replaces that
+ * break's message ('' removes it), so the instructor can correct a time.
  */
 router.post('/:id/break', (req, res) => {
   const row = ownedOr404(req);
   if (sessionStatus(row) !== 'active') throw httpError(409, 'The session is not active');
   const on = req.body?.on;
   if (on !== true && on !== false) throw httpError(400, 'on must be true or false');
+  const raw = req.body?.message;
+  if (raw != null && typeof raw !== 'string') throw httpError(400, 'message must be text');
+  const message = raw == null ? null : raw.trim().slice(0, MAX_BREAK_MESSAGE);
+
   const breaks = breaksOf(row);
   const running = currentBreak(breaks);
   const now = nowIso();
-  if (on && !running) breaks.push({ start: now, end: null });
-  if (!on && running) running.end = now;
-  if (Boolean(on) !== Boolean(running)) {
+  let event = null;
+  if (on && !running) {
+    breaks.push({ start: now, end: null, ...(message ? { message } : {}) });
+    event = 'session.break.start';
+  } else if (on && running && message !== null && message !== (running.message || '')) {
+    if (message) running.message = message;
+    else delete running.message;
+    event = 'session.break.message';
+  } else if (!on && running) {
+    running.end = now;
+    event = 'session.break.end';
+  }
+  if (event) {
     q.setBreaks.run(JSON.stringify(breaks.slice(-200)), row.id);
-    log.info(on ? 'session.break.start' : 'session.break.end', {
-      session: row.id,
-      instructor: req.instructor.id,
-    });
+    log.info(event, { session: row.id, instructor: req.instructor.id });
   }
   res.json({ id: row.id, ...breakView({ breaks: JSON.stringify(breaks) }) });
 });
