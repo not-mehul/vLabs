@@ -7,6 +7,15 @@ updates:
     groups:
       dev-tooling:
         patterns: ['*']
+    # eslint-plugin-react 7.37.x declares peer eslint up to ^9.7, so an
+    # ESLint 10 tree fails `npm ci` (ERESOLVE) and breaks the lint job (PR #59
+    # did exactly that). Remove this once jsx-eslint/eslint-plugin-react#3977
+    # ships ESLint 10 support.
+    ignore:
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: npm
     directory: /server
     schedule:

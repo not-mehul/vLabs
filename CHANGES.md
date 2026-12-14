@@ -1240,3 +1240,12 @@ and `last_break_message`; lab participants add `help_requested_at` and
 /sessions/:id/participants/:pid/help`. `/participant/content` and
 `/participant/status` add `break_message`, `break_started_at` and
 `help_requested_at`.
+
+### Dependencies (after 1.21.0)
+
+- Dev tooling back on **ESLint 9**. The dev-tooling group update (PR #59)
+  moved ESLint and `@eslint/js` to 10, but eslint-plugin-react 7.37.5 (its
+  latest) only supports ESLint up to 9, so `npm ci` failed and the lint job
+  went red on `main`. The root `package.json` and lockfile are the 1.21.0
+  ones again; Dependabot now skips major ESLint updates until
+  eslint-plugin-react supports 10. App dependencies are unchanged.
