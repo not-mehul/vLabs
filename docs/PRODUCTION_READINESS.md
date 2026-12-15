@@ -194,6 +194,56 @@ None of these block a LAN classroom deployment. Ordered by priority.
     uptime monitoring on `/api/health`, disk-space alerting, and log
     shipping. **(hosted)**
 
+## Next steps
+
+Planned work after 1.21.0. None of it blocks a classroom deployment; the
+platform upgrades have dates attached, the features do not.
+
+### Platform upgrades
+
+1. **Node 24.** Node 22, which `install.sh` installs on the Pi (and CI
+   tests on), reaches end of life on **2027-04-30**; Node 24 is LTS until
+   2028-04-30. The move touches `install.sh` (NodeSource major), `update.sh`
+   (its Node version check installs from NodeSource 22.x), the CI
+   `node-version`, and the `engines` fields. better-sqlite3 should go from 11
+   to its current major (13.x) at the same time, so a ready-made build exists
+   for Node 24 on the Pi (arm64) instead of compiling on the device. Re-run
+   the server suite, the 1.18.1 upgrade test and the load tests on the Pi
+   afterwards. Do it well before April. (Node 26 has also been LTS since
+   2026-10-28, until 2029-04-30, if you would rather skip a step.)
+2. **React 19.** Dependabot has offered it (`react` and `react-dom` 19.x;
+   the client is on 18.3). A contained upgrade (function components apart
+   from `ErrorBoundary`, `createRoot`, a data router already, none of the
+   APIs React 19 removes), but every screen should be checked in a browser
+   afterwards: the participant lab and exam, both monitors, the template
+   editor, sign-in and Admin, in light and dark.
+3. **ESLint 10**, once eslint-plugin-react supports it
+   ([jsx-eslint/eslint-plugin-react#3977](https://github.com/jsx-eslint/eslint-plugin-react/issues/3977);
+   7.37.5 declares peer `eslint` up to ^9.7, and ESLint 10 makes `npm ci`
+   fail). Then remove the ESLint ignore rule in `.github/dependabot.yml` and
+   let the dev-tooling group update it.
+
+### Features
+
+4. **Live monitor updates.** Today the monitors poll every 5 s and a lab
+   polls its status every 15 s. Pushing changes from the server (Server-Sent
+   Events fit: one-way, same origin, already allowed by `connect-src 'self'`,
+   one process so no message broker) would make **needs help**, breaks and
+   progress feel instant and cut most of the polling load on the Pi in big
+   classes. Keep polling as the fallback. An open stream must honour the
+   kill switch: close it when the session ends or the seat is removed, just
+   as `requireParticipant` refuses the next request today.
+5. **Reports across classes.** Per template, over all its sessions: which
+   checkpoints people get stuck on (attempts and wrong answers from
+   `checkpoint_log`), average time per section (`section_times`), and hint
+   and solution use. The data is already stored per participant; group it
+   by the stable step ids (1.20.0) so classes that ran different template
+   versions still line up. Respect any retention period you set (item 8).
+6. **Markdown help inside the template editor.** The authoring reference is
+   [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md); a help panel in the editor with
+   the syntax (placeholders, formulas, masks, checkpoints, images) and
+   insertable examples would save switching to the docs.
+
 ## Go-live checklist
 
 - [ ] `install.sh` run; `systemctl status vlabs caddy` both active
