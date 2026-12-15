@@ -94,8 +94,8 @@ Participant registration (the default landing page) is in
 
 ```
 ┌────────────────────────┐      HTTPS (reverse proxy)      ┌──────────────────────────────┐
-│  Browser (SPA)         │ ──────────────────────────────▶ │  Node 22 · Express            │
-│  React 18 + Vite       │   /api/*  JSON, bearer tokens   │  helmet · cors · rate limits  │
+│  Browser (SPA)         │ ──────────────────────────────▶ │  Node 24 · Express            │
+│  React 19 + Vite       │   /api/*  JSON, bearer tokens   │  helmet · cors · rate limits  │
 │  participant or        │ ◀────────────────────────────── │  templating engine (sandboxed)│
 │  instructor audience   │   no-store rendered content     │  better-sqlite3 (WAL)         │
 └────────────────────────┘                                 └──────────────┬───────────────┘
@@ -119,18 +119,18 @@ Participant registration (the default landing page) is in
 
 | Layer    | Choice                                                            | Why                                                                                    |
 | -------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Backend  | Node 22, Express 5                                                | Small, well understood, runs anywhere Node does (a Pi included)                        |
+| Backend  | Node 24 LTS, Express 5                                            | Small, well understood, runs anywhere Node does (a Pi included)                        |
 | Database | SQLite via `better-sqlite3` (WAL)                                 | Single-box deployment; zero ops; synchronous API keeps handlers simple                 |
 | Auth     | `jsonwebtoken` (HS256, separate secrets per audience), `bcryptjs` | Stateless tokens + live-session re-validation = instant revocation without a blocklist |
 | Security | `helmet` (strict CSP), `express-rate-limit`, `cors`               | Spec's IP protection and anti-scraping requirements                                    |
-| Frontend | React 18, React Router 6, Vite 6                                  | Fast SPA with code-split instructor portal                                             |
+| Frontend | React 19, React Router 7, Vite 8                                  | Fast SPA with code-split instructor portal                                             |
 | Markdown | `marked` + `DOMPurify`                                            | Rich step bodies with defence-in-depth sanitisation                                    |
 | Tests    | `node:test` (server + client libs)                                | No extra test dependencies                                                             |
 | Tooling  | ESLint 9 (flat config), Prettier 3, GitHub Actions, Dependabot    |                                                                                        |
 
 ## Quick start (local dev on a Mac)
 
-Requires **Node 22.12+** (`brew install node@22` or nvm). Everything runs on
+Requires **Node 24+** (`brew install node@24` or nvm). Everything runs on
 loopback; nothing is reachable from your Wi-Fi.
 
 ```bash

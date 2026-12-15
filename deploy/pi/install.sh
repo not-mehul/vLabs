@@ -10,7 +10,7 @@
 #   /opt/vlabs            the git checkout (owned by the admin who ran sudo)
 #   /etc/vlabs/vlabs.env  production configuration + generated secrets (0640)
 #   /var/lib/vlabs        SQLite database and backups (vlabs user)
-#   vlabs.service         Node 22 on 127.0.0.1:4000 (systemd, hardened)
+#   vlabs.service         Node 24 on 127.0.0.1:4000 (systemd, hardened)
 #   caddy.service         HTTPS on :443 with Caddy's internal CA, proxying to Node
 #   vlabs-backup.timer    nightly consistent SQLite backup
 #   vlabs-caddy-refresh   keeps the certificate's IP list in step with the network
@@ -58,21 +58,23 @@ ask VLABS_SET_HOSTNAME "Set this Pi's hostname to '$VLABS_HOSTNAME' so .local re
 ask VLABS_SKIP_BUILD "Skip npm install + client build? (yes/no)" "no"
 
 # ---------------------------------------------------------------------------
-bold "2/8  System packages (Node 22, Caddy, avahi, sqlite3 CLI)"
+bold "2/8  System packages (Node 24, Caddy, avahi, sqlite3 CLI)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   ca-certificates curl gnupg git avahi-daemon iproute2 sqlite3 \
   debian-keyring debian-archive-keyring apt-transport-https >/dev/null
 
-# Vite 8 (the client build) needs Node 22.12 or later.
+# vLabs runs on Node 24 LTS (supported until 2028-04-30; Node 22 ends
+# 2027-04-30). setup_24.x points the NodeSource apt source at 24.x, replacing
+# an older one.
 node_ok() {
   command -v node >/dev/null &&
-    node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'
+    node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)'
 }
 if ! node_ok; then
-  echo "  installing Node.js 22 from NodeSource"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
+  echo "  installing Node.js 24 from NodeSource"
+  curl -fsSL https://deb.nodesource.com/setup_24.x | bash - >/dev/null
   apt-get install -y -qq nodejs >/dev/null
 fi
 echo "  node $(node -v), npm $(npm -v)"

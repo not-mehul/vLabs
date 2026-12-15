@@ -58,13 +58,14 @@ fi
 echo "  $(git log --oneline "$before".."$after" | wc -l) new commit(s): ${before:0:7} → ${after:0:7}"
 
 bold "3/5  Install + build"
-# Vite 8 (the client build, since 1.20.0) needs Node 22.12 or later; an
-# install from an earlier release may have an older Node 22.
-if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'; then
-  echo "  Node $(node -v) is older than 22.12 — upgrading from NodeSource"
-  [[ -f /etc/apt/sources.list.d/nodesource.list || -f /etc/apt/sources.list.d/nodesource.sources ]] \
-    || curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
-  apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null
+# vLabs runs on Node 24 LTS since 1.22.0 (Node 22 ends 2027-04-30). A Pi
+# installed earlier has NodeSource's 22.x source, so re-run setup_24.x: it
+# repoints the source at 24.x before the upgrade. This is one-way: if the
+# update then rolls back, the older vLabs runs on Node 24 too.
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)'; then
+  echo "  Node $(node -v) is older than 24 — upgrading from NodeSource"
+  curl -fsSL https://deb.nodesource.com/setup_24.x | bash - >/dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null
   echo "  node $(node -v)"
 fi
 as_admin "(cd server && npm ci --omit=dev --no-audit --no-fund)"

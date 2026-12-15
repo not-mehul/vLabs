@@ -54,7 +54,7 @@ but never corrupts the database (WAL).
 
 ## Architecture in one paragraph
 
-One Node 22 process (Express 5) serves the API and the built React SPA
+One Node 24 process (Express 5) serves the API and the built React SPA
 (template editor included), bound to loopback behind Caddy, which terminates HTTPS with
 its internal CA on the Pi. State is one SQLite file in WAL mode
 (`/var/lib/vlabs`), including uploaded images. Instructors and participants

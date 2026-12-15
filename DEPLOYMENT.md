@@ -21,7 +21,7 @@ partner, which reuses the same scripts on a small VPS.
 ### 1.1 Hardware & OS
 
 - **Pi 4 (2 GB+) or Pi 5**, 64-bit **Raspberry Pi OS Lite (Bookworm)**. The
-  install script refuses 32-bit (`better-sqlite3` and Node 22 ship arm64
+  install script refuses 32-bit (`better-sqlite3` and Node 24 ship arm64
   binaries; on armv7 you would be compiling). A Pi 3 is not worth the fight.
 - **Boot from a USB SSD** if you can, or at least a high-endurance (A2) SD
   card. SQLite in WAL mode is robust, but an SD card and a power cut are the
@@ -116,7 +116,7 @@ sudo /opt/vlabs/deploy/pi/install.sh
 The script asks for the hostname (`vlabs` → `https://vlabs.local`), optional
 extra names/IPs for the certificate, and whether to rename the Pi. It then:
 
-1. installs Node 22 (22.12 or later, from NodeSource), Caddy (official apt
+1. installs Node 24 (from NodeSource), Caddy (official apt
    repo), Avahi and sqlite3, and makes vLabs wait (at most 90 s) for network
    time at boot (`systemd-time-wait-sync`);
 2. creates the `vlabs` system user, `/var/lib/vlabs` (data), `/srv/vlabs-public`
@@ -248,7 +248,9 @@ ansiutf8 https://vlabs.local`). Have the root-cert URL on the same slide for
   version had already migrated the database it also puts back the backup it
   took first (keeping the migrated file as `vlabs.sqlite.failed-<time>`).
   An older vLabs refuses to start on a newer schema rather than run on it.
-  `update.sh v1.3.0` pins a tag.
+  `update.sh v1.3.0` pins a tag. Since 1.22.0 it also moves an older Pi to
+  Node 24 (repointing NodeSource's apt source); that step is one-way, so a
+  later rollback runs the older vLabs on Node 24.
 - **Logs:** `sudo journalctl -u vlabs -f` (one line per request plus
   lifecycle/audit events), `sudo journalctl -u caddy -f`,
   `/var/log/caddy/vlabs-access.log`.
