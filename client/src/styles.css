@@ -1,107 +1,198 @@
 /* ==========================================================================
-   vLabs design system — matches vLabs Template Studio: slate neutrals, an
-   indigo brand, near-black "surface" tones in dark mode, Inter + JetBrains
-   Mono. Theme switches on <html data-theme> via CSS custom properties.
+   vLabs design system — Verkada Command. Colours, spacing and rounding are
+   Command's design tokens (its light and dark values, from the Command web
+   app); type is Poppins, the Verkada brand's alternate to TT Norms. The
+   app's own names (--surface, --text-2, --brand…) map onto Command's
+   "back / front" scheme: grey page (back), white cards (front).
+   Theme switches on <html data-theme> via CSS custom properties.
    ========================================================================== */
+
+/* ---------------------- Command palette (primitives) -------------------- */
+:root {
+  --white: #fff;
+  --brand-10: #f1faff;
+  --brand-25: #e6f3fa;
+  --brand-50: #dcf1fc;
+  --brand-100: #c5e3f3;
+  --brand-250: #9fcbe2;
+  --brand-400: #55adda;
+  --brand-500: #359dd3;
+  --brand-600: #0285c8;
+  --brand-700: #0279b6;
+  --brand-750: #015e8e;
+  --brand-800: #01496e;
+  --brand-850: #04354f;
+  --brand-900: #082b3e;
+  --neutral-00: #f7f9fb;
+  --neutral-10: #eff3f7;
+  --neutral-25: #eaeff3;
+  --neutral-50: #e6eaee;
+  --neutral-75: #dce0e4;
+  --neutral-100: #cdd1d7;
+  --neutral-150: #bfc5cd;
+  --neutral-200: #b0b6be;
+  --neutral-300: #949ca5;
+  --neutral-400: #838e98;
+  --neutral-500: #73808c;
+  --neutral-600: #536573;
+  --neutral-700: #3f515f;
+  --neutral-800: #2c3e4c;
+  --neutral-900: #1e272e;
+  --neutral-offBlack: #030e16;
+  --slate-400: #9da3ae;
+  --slate-650: #3c424d;
+  --slate-750: #313640;
+  --slate-800: #24282e;
+  --slate-850: #1a1d21;
+  --slate-900: #181a1e;
+  --slate-950: #0e1012;
+  --green-10: #dff7e7;
+  --green-300: #52d393;
+  --green-400: #26cc86;
+  --green-600: #249c69;
+  --green-700: #1c7c5a;
+  --green-900: #0d3a35;
+  --yellow-25: #fde9c3;
+  --yellow-300: #feb756;
+  --yellow-400: #ffab40;
+  --yellow-700: #c35d03;
+  --yellow-900: #6b2405;
+  --orange-10: #ffe6d9;
+  --orange-300: #ff7733;
+  --orange-700: #b23c00;
+  --orange-900: #4d1a00;
+  --red-00: #fff2f0;
+  --red-25: #fec7bf;
+  --red-300: #e65255;
+  --red-400: #de3243;
+  --red-500: #cb2939;
+  --red-600: #b01d2b;
+  --red-900: #471327;
+  --cyan-50: #bde9fa;
+  --purple-500: #924dd1;
+
+  /* Command spacing and rounding scales. */
+  --spacing-xsmall: 4px;
+  --spacing-small: 8px;
+  --spacing-medium: 12px;
+  --spacing-large: 16px;
+  --spacing-xlarge: 24px;
+  --spacing-xxlarge: 48px;
+  --rounding-xsmall: 4px;
+  --rounding-small: 6px;
+  --rounding-medium: 8px;
+  --rounding-large: 12px;
+  --rounding-xlarge: 16px;
+  --rounding-full: 9999px;
+}
 
 /* ------------------------------- Light ---------------------------------- */
 :root {
-  --page-bg: #f8fafc; /* slate-50 */
-  --surface: #ffffff;
-  --surface-2: #f8fafc; /* inputs, wells */
-  --surface-3: #f1f5f9; /* slate-100: hovers, chips */
-  --border: #e2e8f0; /* slate-200 */
-  --border-strong: #cbd5e1; /* slate-300 */
+  --page-bg: var(--neutral-00); /* Command "back" */
+  --surface: var(--white); /* Command "front": cards, panels */
+  --surface-2: var(--neutral-10); /* wells, filled search bars */
+  --surface-3: var(--neutral-25); /* hovers, chips, tags */
+  --border: var(--neutral-50); /* dividers */
+  --border-strong: var(--neutral-150); /* input borders */
+  --rail-bg: var(--neutral-10); /* the icon rail */
 
-  --text: #0f172a; /* slate-900 */
-  --text-2: #64748b; /* slate-500 */
-  --text-3: #94a3b8; /* slate-400 */
+  --text: var(--neutral-offBlack);
+  --text-2: var(--neutral-600); /* secondary */
+  --text-3: var(--neutral-500); /* placeholder, captions */
 
-  --brand: #4f46e5; /* indigo-600 */
-  --brand-hover: #4338ca; /* indigo-700 */
-  --brand-contrast: #ffffff;
-  --brand-soft: rgba(99, 102, 241, 0.08);
-  --brand-ring: rgba(99, 102, 241, 0.2);
-  --brand-grad: linear-gradient(135deg, #6366f1, #4f46e5);
-  /* Studio: primary actions and the logo tile are slate-900 in light mode. */
-  --primary-bg: #0f172a;
-  --primary-hover: #1e293b;
-  --primary-text: #ffffff;
-  --mark-bg: #0f172a;
+  --brand: var(--brand-600);
+  --brand-hover: var(--brand-750);
+  --brand-contrast: var(--white);
+  --brand-soft: var(--brand-50); /* selected rows, active nav */
+  --brand-ring: color-mix(in srgb, var(--brand-600) 28%, transparent);
+  --brand-grad: linear-gradient(135deg, var(--brand-500), var(--brand-600));
+  /* Command's primary button is the brand blue ("attention"). */
+  --primary-bg: var(--brand-600);
+  --primary-hover: var(--brand-750);
+  --primary-text: var(--white);
+  --mark-bg: var(--brand-600);
+  --focus: var(--brand-600);
 
-  --desk: #c2410c; /* orange-700 */
-  --desk-soft: rgba(249, 115, 22, 0.1);
-  --computer: #4f46e5;
-  --computer-soft: rgba(99, 102, 241, 0.09);
-  --info: #64748b;
-  --info-soft: rgba(100, 116, 139, 0.1);
+  --desk: var(--orange-700);
+  --desk-soft: var(--orange-10);
+  --computer: var(--brand-700);
+  --computer-soft: var(--brand-25);
+  --info: var(--neutral-600);
+  --info-soft: var(--neutral-25);
 
-  --success: #059669; /* emerald-600 */
-  --success-soft: rgba(16, 185, 129, 0.1);
-  --warn: #b45309; /* amber-700 */
-  --warn-soft: rgba(245, 158, 11, 0.12);
-  --danger: #e11d48; /* rose-600 */
-  --danger-hover: #be123c;
-  --danger-soft: rgba(244, 63, 94, 0.08);
-  --danger-solid: #e11d48; /* filled destructive buttons, both themes */
+  --success: var(--green-700);
+  --success-soft: var(--green-10);
+  --success-dot: var(--green-400);
+  --warn: var(--yellow-700);
+  --warn-soft: var(--yellow-25);
+  --warn-dot: var(--yellow-400);
+  --danger: var(--red-500);
+  --danger-hover: var(--red-600);
+  --danger-soft: var(--red-00);
+  --danger-solid: var(--red-500); /* filled destructive buttons, both themes */
 
-  --radius: 12px; /* rounded-xl — cards and panels */
-  --radius-sm: 8px; /* rounded-lg — buttons and inputs */
-  --radius-lg: 16px; /* rounded-2xl — dialogs */
+  --radius: var(--rounding-large); /* cards and panels */
+  --radius-sm: var(--rounding-medium); /* small surfaces: menus, code, wells */
+  --radius-lg: var(--rounding-xlarge); /* dialogs */
+  --radius-pill: var(--rounding-full); /* buttons, fields, tags */
   /* Shared surface padding so panels, cards and stat rows line up. */
   --panel-pad: clamp(1rem, 0.7rem + 0.9vw, 1.25rem);
-  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
-  --shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
-  --shadow-lg: 0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+  /* Command is flat: cards sit on the grey page without shadows; only
+     floating things (menus, drawers, dialogs) cast one. */
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: 0 4px 16px rgba(3, 14, 22, 0.12), 0 1px 4px rgba(3, 14, 22, 0.06);
 
-  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   color-scheme: light;
 }
 
 /* ------------------------------- Dark -----------------------------------
-   Studio "surface" scale: 950 page, 900 panels, 850 wells, 800 raised. */
+   Command's dark values (its light-dark() pairs): slate page and cards. */
 :root[data-theme='dark'] {
-  --page-bg: #08090c; /* surface-950 */
-  --surface: #0d0f14; /* surface-900 */
-  --surface-2: #12141a; /* surface-850 */
-  --surface-3: #181a20; /* surface-800 */
-  --border: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.12);
+  --page-bg: var(--slate-950);
+  --surface: var(--slate-900);
+  --surface-2: var(--slate-850);
+  --surface-3: var(--slate-800);
+  --border: var(--slate-650);
+  --border-strong: var(--neutral-400);
+  --rail-bg: var(--slate-950);
 
-  --text: #f1f5f9; /* slate-100 */
-  --text-2: #94a3b8; /* slate-400 */
-  --text-3: #64748b; /* slate-500 */
+  --text: var(--neutral-00);
+  --text-2: var(--slate-400);
+  --text-3: var(--neutral-400);
 
-  --brand: #818cf8; /* indigo-400 for text/accents on dark */
-  --brand-hover: #a5b4fc;
-  --brand-contrast: #ffffff;
-  --brand-soft: rgba(99, 102, 241, 0.14);
-  --brand-ring: rgba(99, 102, 241, 0.35);
-  --brand-grad: linear-gradient(135deg, #6366f1, #4f46e5);
-  --primary-bg: #4f46e5; /* indigo-600 */
-  --primary-hover: #6366f1;
-  --primary-text: #ffffff;
-  --mark-bg: #4f46e5;
+  --brand: var(--brand-400);
+  --brand-hover: var(--brand-250);
+  --brand-contrast: var(--white);
+  --brand-soft: var(--brand-850);
+  --brand-ring: color-mix(in srgb, var(--brand-500) 40%, transparent);
+  --brand-grad: linear-gradient(135deg, var(--brand-500), var(--brand-600));
+  --primary-bg: var(--brand-600);
+  --primary-hover: var(--brand-500);
+  --primary-text: var(--white);
+  --mark-bg: var(--brand-600);
+  --focus: var(--brand-500);
 
-  --desk: #fb923c;
-  --desk-soft: rgba(251, 146, 60, 0.13);
-  --computer: #818cf8;
-  --computer-soft: rgba(99, 102, 241, 0.15);
-  --info: #94a3b8;
-  --info-soft: rgba(148, 163, 184, 0.12);
+  --desk: var(--orange-300);
+  --desk-soft: var(--orange-900);
+  --computer: var(--brand-400);
+  --computer-soft: var(--brand-900);
+  --info: var(--slate-400);
+  --info-soft: var(--slate-800);
 
-  --success: #34d399;
-  --success-soft: rgba(16, 185, 129, 0.13);
-  --warn: #fbbf24;
-  --warn-soft: rgba(245, 158, 11, 0.13);
-  --danger: #fb7185;
-  --danger-hover: #f43f5e;
-  --danger-soft: rgba(244, 63, 94, 0.13);
+  --success: var(--green-300);
+  --success-soft: var(--green-900);
+  --warn: var(--yellow-300);
+  --warn-soft: var(--yellow-900);
+  --danger: var(--red-300);
+  --danger-hover: var(--red-400);
+  --danger-soft: var(--red-900);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.6);
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
@@ -126,9 +217,8 @@ body {
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.5;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
@@ -168,12 +258,13 @@ h1,
 h2,
 h3 {
   margin: 0 0 0.35em;
-  line-height: 1.22;
-  letter-spacing: -0.015em;
+  line-height: 1.25;
+  letter-spacing: 0;
   font-weight: 600;
+  color: var(--text);
 }
 ::selection {
-  background: rgba(99, 102, 241, 0.2);
+  background: var(--brand-ring);
 }
 /* Slim scrollbars, as in the Studio. */
 ::-webkit-scrollbar {
@@ -184,11 +275,11 @@ h3 {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: color-mix(in srgb, var(--text-3) 45%, transparent);
   border-radius: 999px;
 }
 h1 {
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 code {
   font-family: var(--mono);
@@ -238,7 +329,7 @@ code {
   width: 1.7em;
   height: 1.7em;
   flex: none;
-  border-radius: 8px;
+  border-radius: 25%; /* the favicon tile: rx 15 of 60 */
   background: var(--mark-bg);
   box-shadow: var(--shadow-sm);
 }
@@ -270,39 +361,41 @@ code {
   background: var(--surface-3);
   border: 1px solid var(--border);
   padding: 0.15em 0.5em;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   font-weight: 500;
 }
 .brand--sm {
   font-size: 1.2rem;
 }
 
-/* ------------------------------- Buttons -------------------------------- */
+/* ------------------------------- Buttons --------------------------------
+   Command buttons: pills, 14/20 semibold, 40px tall. Default = Command's
+   "secondary" (outlined), --primary = the blue "attention" button, --ghost =
+   "transparent". */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: var(--spacing-small);
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 1.25rem;
   cursor: pointer;
-  padding: 0.5rem 0.95rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  padding: 0.5625rem 0.9375rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
   transition:
     background 0.15s,
     border-color 0.15s,
     transform 0.04s,
-    box-shadow 0.15s,
     opacity 0.15s,
     color 0.15s;
   white-space: nowrap;
   min-height: 2.5rem; /* 40px — comfortable with a mouse, 44px on touch (see below) */
-  line-height: 1.2;
 }
 .btn:hover {
   background: var(--surface-3);
@@ -326,35 +419,38 @@ code {
   color: var(--primary-text);
 }
 .btn--ghost {
-  background: var(--surface);
-  color: var(--text-2);
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
 }
 .btn--ghost:hover {
+  background: var(--surface-3);
+  border-color: transparent;
   color: var(--text);
 }
 .btn--success {
-  background: var(--success);
-  border-color: var(--success);
+  background: var(--green-600);
+  border-color: var(--green-600);
   color: #fff;
 }
 .btn--success:hover {
-  filter: brightness(1.05);
-  background: var(--success);
+  filter: brightness(1.06);
+  background: var(--green-600);
   color: #fff;
 }
 .btn--danger {
-  background: var(--danger-solid, #e11d48);
-  border-color: var(--danger-solid, #e11d48);
+  background: var(--danger-solid);
+  border-color: var(--danger-solid);
   color: #fff;
 }
 .btn--danger:hover {
-  background: #be123c;
-  border-color: #be123c;
+  background: var(--red-600);
+  border-color: var(--red-600);
   color: #fff;
 }
 .btn--danger-ghost {
   background: transparent;
-  color: var(--text-3);
+  color: var(--text-2);
   border-color: transparent;
   box-shadow: none;
 }
@@ -367,26 +463,26 @@ code {
   width: 100%;
 }
 .btn--sm {
-  padding: 0.35rem 0.7rem;
-  font-size: 0.8rem;
-  min-height: 2.125rem; /* 34px */
+  padding: 0.3125rem 0.8125rem;
+  font-size: 0.8125rem;
+  min-height: 2rem; /* 32px */
 }
 .btn--xs {
-  padding: 0.2rem 0.5rem;
-  font-size: 0.72rem;
-  border-radius: 6px;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
   min-height: 1.75rem; /* 28px */
 }
-/* Square icon-only buttons keep a consistent footprint across the app. */
+/* Icon-only buttons are circles, as in Command. */
 .btn--icon {
   padding: 0;
   line-height: 0;
   width: 2.5rem;
   min-width: 2.5rem;
+  border-radius: 50%;
 }
 .btn--icon.btn--sm {
-  width: 2.125rem;
-  min-width: 2.125rem;
+  width: 2rem;
+  min-width: 2rem;
 }
 .btn--icon.btn--xs {
   width: 1.75rem;
@@ -403,9 +499,12 @@ code {
 
 /* Consistent keyboard focus ring across all interactive elements. */
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 4px;
+}
+.btn:focus-visible {
+  border-radius: var(--radius-pill);
 }
 .btn:focus-visible,
 .field__input:focus-visible,
@@ -417,10 +516,10 @@ code {
 .theme-toggle {
   display: inline-grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   flex: none;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-2);
@@ -464,20 +563,22 @@ code {
   flex: 1;
 }
 .field__label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--text-2);
   font-weight: 500;
 }
+/* Command fields: 40px pills with a 1px border that darkens on hover and
+   turns blue on focus. Multi-line fields keep a 12px radius. */
 .field__input {
   font: inherit;
   font-size: 0.875rem;
   color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 0.5625rem 1rem;
   width: 100%;
-  min-height: 2.375rem;
+  min-height: 2.5rem;
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
@@ -485,6 +586,11 @@ code {
 textarea.field__input {
   min-height: 0;
   line-height: 1.5;
+  border-radius: var(--radius);
+  padding: 0.625rem 0.875rem;
+}
+.field__input:hover:not(:focus):not(:disabled) {
+  border-color: var(--text-2);
 }
 .field__input::placeholder {
   color: var(--text-3);
@@ -492,16 +598,16 @@ textarea.field__input {
 .field__input:focus {
   outline: none;
   background: var(--surface);
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px var(--brand-ring);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 select.field__input {
   appearance: none;
   cursor: pointer;
-  padding-right: 2.4rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  padding-right: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23536573' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.75rem center;
+  background-position: right 0.9rem center;
   background-size: 16px;
 }
 .field__input--code {
@@ -511,6 +617,7 @@ select.field__input {
   text-align: center;
   padding-left: 0.35em;
   font-weight: 600;
+  min-height: 3.5rem;
 }
 .form__error {
   color: var(--danger);
@@ -529,21 +636,23 @@ select.field__input {
   display: grid;
   place-items: center;
   padding: 2rem 1.25rem;
-  background:
-    radial-gradient(900px 520px at 50% -20%, var(--brand-soft), transparent 65%), var(--page-bg);
+  background: var(--page-bg);
 }
+/* A white Command card on the grey page: no shadow, generous padding. */
 .auth-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.75rem;
-  box-shadow: var(--shadow-lg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xl, 16px);
+  padding: clamp(1.5rem, 1rem + 2vw, 2.25rem);
+}
+:root[data-theme='dark'] .auth-card {
+  border-color: var(--slate-800);
 }
 .auth-card__title {
-  margin-top: 1.1rem;
-  font-size: 1.3rem;
+  margin-top: 1.5rem;
+  font-size: 1.5rem;
 }
 .auth-card__sub {
   color: var(--text-2);
@@ -575,7 +684,7 @@ select.field__input {
   padding: 0.85rem 1rem;
   cursor: pointer;
   background: var(--brand-soft);
-  border: 1px solid var(--brand);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--text);
   font: inherit;
@@ -612,81 +721,180 @@ select.field__input {
   white-space: nowrap;
 }
 
-/* ---------------------------- Portal shell ------------------------------ */
+/* ---------------------------- Portal shell ------------------------------
+   Verkada Command layout: a 72px icon rail on the left, the page on the grey
+   "back" surface, white cards on it. */
 .portal {
   min-height: 100%;
   display: flex;
-  flex-direction: column;
+  --rail-w: 4.5rem;
 }
-.portal__nav {
-  display: flex;
-  align-items: center;
-  gap: 1rem 1.25rem;
-  padding: 0.7rem clamp(1rem, 3vw, 1.5rem);
-  padding-left: max(clamp(1rem, 3vw, 1.5rem), env(safe-area-inset-left));
-  padding-right: max(clamp(1rem, 3vw, 1.5rem), env(safe-area-inset-right));
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+.rail {
   position: sticky;
   top: 0;
-  z-index: 20;
-  flex-wrap: wrap;
-}
-.portal__links {
+  z-index: 30;
+  flex: none;
+  width: var(--rail-w);
+  height: 100vh;
+  height: 100dvh;
   display: flex;
-  gap: 0.35rem;
-  margin-left: 0.5rem;
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-medium);
+  padding: var(--spacing-large) 0;
+  padding-left: env(safe-area-inset-left);
+  background: var(--rail-bg);
+  border-right: 1px solid var(--border);
 }
-.portal__links::-webkit-scrollbar {
-  display: none;
-}
-.portal__actions {
+.rail__brand {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
-}
-.portal__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.125rem;
+  gap: 0.3rem;
+  font-size: 1.25rem; /* sizes the mark (em) */
   color: var(--text-2);
-  padding: 0.35rem 0.75rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.85rem;
-  font-weight: 500;
-  white-space: nowrap;
+  margin-bottom: var(--spacing-small);
 }
-.portal__link:hover {
+.rail__brand:hover {
+  text-decoration: none;
+}
+.rail__version {
+  font-family: var(--mono);
+  font-size: 0.5rem;
+  line-height: 1;
+}
+.rail__items,
+.rail__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-small);
+}
+.rail__foot {
+  margin-top: auto;
+}
+/* A 44px circle; the active section is filled with the brand blue. */
+.rail__item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.rail__item:hover {
+  background: var(--surface-3);
   color: var(--text);
   text-decoration: none;
-  background: var(--surface-3);
 }
-.portal__link.active {
-  color: var(--text);
-  background: var(--surface-3);
+.rail__item.active,
+.rail__item.active:hover {
+  background: var(--brand);
+  color: var(--white);
+}
+:root[data-theme='dark'] .rail__item.active {
+  background: var(--brand-600);
+}
+/* The label is the item's accessible name; on hover/focus it slides out of
+   the rail as a blue pill, like Command's rail tooltips. */
+.rail__label {
+  position: absolute;
+  left: calc(100% + 0.5rem);
+  top: 50%;
+  transform: translate(-0.25rem, -50%);
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background: var(--brand-600);
+  color: var(--white);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+  box-shadow: var(--shadow-lg);
+}
+.rail__item:hover .rail__label,
+.rail__item:focus-visible .rail__label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.rail__avatar {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-top: var(--spacing-xsmall);
+  border-radius: 50%;
+  background: var(--neutral-800);
+  color: var(--white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.rail__avatar:hover {
+  text-decoration: none;
+  background: var(--neutral-offBlack);
+}
+:root[data-theme='dark'] .rail__avatar {
+  background: var(--neutral-200);
+  color: var(--neutral-offBlack);
+}
+.portal__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .portal__main {
-  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 1.5rem) 3rem;
-  padding-left: max(clamp(1rem, 3vw, 1.5rem), env(safe-area-inset-left));
-  padding-right: max(clamp(1rem, 3vw, 1.5rem), env(safe-area-inset-right));
-  max-width: 1200px;
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) 3rem;
+  padding-right: max(clamp(1rem, 3vw, 2rem), env(safe-area-inset-right));
+  max-width: 1280px;
   width: 100%;
   margin: 0 auto;
   flex: 1;
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 .page-head {
   margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.page-head p {
+  margin: 0;
 }
 .page-head h1 {
-  font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.5rem);
-  letter-spacing: -0.02em;
+  font-size: clamp(1.375rem, 1.2rem + 0.6vw, 1.5rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/* Command's small line above a page title ("Doors & schedules"). */
+.page-head__eyebrow {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-2);
+  margin-bottom: 0.15rem;
 }
 .page-head--row {
   display: flex;
@@ -717,17 +925,20 @@ select.field__input {
 /* -------------------------------- Panels -------------------------------- */
 .panel {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   padding: var(--panel-pad);
   margin-bottom: 1.5rem;
-  box-shadow: var(--shadow-sm);
+}
+:root[data-theme='dark'] .panel {
+  border-color: var(--slate-800);
 }
 .panel__title {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.95rem;
+  font-size: 1rem;
+  font-weight: 600;
   margin-bottom: 1rem;
 }
 
@@ -739,16 +950,26 @@ select.field__input {
 }
 .table th {
   text-align: left;
-  color: var(--text-3);
+  color: var(--text-2);
   font-weight: 600;
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--surface-2);
   border-bottom: 1px solid var(--border);
 }
+.table th:first-child {
+  border-top-left-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-sm);
+}
+.table th:last-child {
+  border-top-right-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-sm);
+}
+.table thead th {
+  border-bottom: none;
+}
 .table td {
-  padding: 0.7rem 0.75rem;
+  padding: 0.75rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -922,17 +1143,28 @@ select.field__input {
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.15rem 0.55rem;
-  border-radius: 6px;
-  font-size: 0.72rem;
-  font-weight: 600;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 500;
   text-transform: capitalize;
   white-space: nowrap;
+}
+.pill::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
 }
 .pill--active {
   background: var(--success-soft);
   color: var(--success);
+}
+.pill--active::before {
+  background: var(--success-dot, currentColor);
 }
 .pill--ended {
   background: var(--danger-soft);
@@ -942,6 +1174,9 @@ select.field__input {
   background: var(--warn-soft);
   color: var(--warn);
 }
+.pill--expired::before {
+  background: var(--warn-dot, currentColor);
+}
 
 /* -------------------------------- Banner -------------------------------- */
 .banner {
@@ -950,9 +1185,9 @@ select.field__input {
   justify-content: space-between;
   gap: 0.75rem 1rem;
   flex-wrap: wrap;
-  padding: 0.7rem 1rem;
+  padding: 0.75rem 1rem;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   background: var(--surface);
   font-size: 0.875rem;
   margin-bottom: 1.25rem;
@@ -965,10 +1200,10 @@ select.field__input {
   font-family: var(--mono);
   font-weight: 600;
   letter-spacing: 0.25em;
-  background: var(--surface-3);
+  background: var(--surface-2);
   border: 1px solid var(--border-strong);
-  padding: 0.35rem 0.8rem;
-  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.9rem;
+  border-radius: var(--radius-pill);
   font-size: 1.25rem;
   color: var(--text);
 }
@@ -996,8 +1231,8 @@ select.field__input {
   font-weight: 500;
   color: var(--brand);
   background: var(--brand-soft);
-  padding: 0.25rem 0.55rem;
-  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-pill);
 }
 
 /* --------------------------- Create session ----------------------------- */
@@ -1015,12 +1250,16 @@ select.field__input {
 /* ------------------------------ Step cards ------------------------------ */
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-left: 3px solid var(--border-strong);
   border-radius: var(--radius);
   padding: var(--panel-pad);
-  margin-bottom: 1.25rem;
-  box-shadow: var(--shadow-sm);
+  margin-bottom: 1rem;
+}
+:root[data-theme='dark'] .card {
+  border-top-color: var(--slate-800);
+  border-right-color: var(--slate-800);
+  border-bottom-color: var(--slate-800);
 }
 .card--desk {
   border-left-color: var(--desk);
@@ -1086,8 +1325,8 @@ select.field__input {
   flex-direction: column;
   gap: 0.45rem;
   padding: 0.75rem;
-  border: 1px solid color-mix(in srgb, #f59e0b 28%, transparent);
-  background: color-mix(in srgb, #f59e0b 5%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn-dot) 28%, transparent);
+  background: color-mix(in srgb, var(--warn-dot) 5%, var(--surface));
   border-radius: var(--radius);
 }
 .card__hints-head {
@@ -1179,7 +1418,7 @@ select.field__input {
   font-style: italic;
 }
 .md blockquote {
-  border-left: 2px solid #6366f1;
+  border-left: 2px solid var(--brand);
   margin: 0.8rem 0;
   padding: 0.2rem 0 0.2rem 1rem;
   color: var(--text-2);
@@ -1271,7 +1510,7 @@ select.field__input {
   color: var(--text-2);
 }
 .hint--open {
-  border-color: color-mix(in srgb, #f59e0b 45%, transparent);
+  border-color: color-mix(in srgb, var(--warn-dot) 45%, transparent);
 }
 
 /* ----------------------------- Checkpoints ------------------------------ */
@@ -1281,7 +1520,7 @@ select.field__input {
   margin-top: 1.25rem;
   padding: 1rem;
   background: var(--brand-soft);
-  border: 1px solid color-mix(in srgb, #6366f1 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
   border-radius: var(--radius);
 }
 .checkpoint__lock {
@@ -1308,9 +1547,9 @@ select.field__input {
   font-size: 0.875rem;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 0.5rem 1rem;
   min-height: 2.5rem;
 }
 .checkpoint__input::placeholder {
@@ -1318,12 +1557,12 @@ select.field__input {
 }
 .checkpoint__input:focus {
   outline: none;
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px var(--brand-ring);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .checkpoint__input.is-error {
   border-color: var(--danger);
-  box-shadow: 0 0 0 3px var(--danger-soft);
+  box-shadow: 0 0 0 1px var(--danger);
 }
 .checkpoint__error {
   color: var(--danger);
@@ -1397,11 +1636,8 @@ select.field__input {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
 }
 .lab__bar {
   display: flex;
@@ -1422,15 +1658,19 @@ select.field__input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2rem;
-  height: 2rem;
-  padding: 0 0.5rem;
-  border-radius: 8px;
-  background: var(--mark-bg);
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-800);
   color: #fff;
   font-family: var(--mono);
   font-weight: 600;
   font-size: 0.8rem;
+}
+:root[data-theme='dark'] .lab__seat {
+  background: var(--neutral-200);
+  color: var(--neutral-offBlack);
 }
 .lab__name {
   font-weight: 600;
@@ -1507,21 +1747,20 @@ select.field__input {
   transition: all 0.2s;
 }
 .stepper__node--done .stepper__dot {
-  background: var(--success);
-  border-color: var(--success);
+  background: var(--green-600);
+  border-color: var(--green-600);
   color: #fff;
 }
 .stepper__node--done::before {
-  background: var(--success);
+  background: var(--green-600);
 }
 .stepper__node--current .stepper__dot {
-  border-color: #6366f1;
+  border-color: var(--brand-600);
   color: #fff;
-  background: #4f46e5;
-  box-shadow: 0 0 0 4px var(--brand-ring);
+  background: var(--brand-600);
 }
 .stepper__node--is-done::before {
-  background: var(--success);
+  background: var(--green-600);
 }
 .stepper__node--optional .stepper__dot {
   border-style: dashed;
@@ -1552,7 +1791,7 @@ select.field__input {
 }
 .lab__progress-fill {
   height: 100%;
-  background: var(--brand-grad);
+  background: var(--brand-600);
   border-radius: 999px;
   transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -1636,20 +1875,18 @@ select.field__input {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-  margin-bottom: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-2);
+  margin-bottom: 0.25rem;
 }
 .section-head__eyebrow .tag {
   text-transform: none;
   letter-spacing: 0;
 }
 .section-head__title {
-  font-size: clamp(1.3rem, 1rem + 1.2vw, 1.6rem);
-  letter-spacing: -0.02em;
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.625rem);
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
@@ -1761,7 +1998,7 @@ select.field__input {
   margin-left: 0.4rem;
   background: var(--surface-3);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   padding: 0.05rem 0.45rem;
   font-size: 0.7rem;
   font-weight: 500;
@@ -1895,26 +2132,10 @@ select.field__input {
   .stat {
     padding-right: 1rem;
   }
-  .portal__user {
-    display: none;
-  }
 }
 
 /* ≤ 820: iPad portrait */
 @media (max-width: 820px) {
-  /* Primary nav drops to its own row instead of clipping the last link. */
-  .portal__nav {
-    gap: 0.5rem 1rem;
-    padding-bottom: 0.5rem;
-  }
-  .portal__links {
-    order: 3;
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-  .portal__actions {
-    margin-left: auto;
-  }
   .lab__session {
     display: none;
   }
@@ -2125,12 +2346,12 @@ select.field__input {
 
 .banner--warn {
   background: var(--warn-soft);
-  border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn-dot) 35%, transparent);
   color: inherit;
 }
 .banner--info {
   background: var(--brand-soft);
-  border: 1px solid color-mix(in srgb, #6366f1 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
   color: inherit;
 }
 .banner--warn,
@@ -2152,9 +2373,45 @@ select.field__input {
   flex: none;
 }
 .portal__banner {
-  margin: 0.75rem auto 0;
-  max-width: 1200px;
+  margin: 1rem auto 0;
+  max-width: 1280px;
   width: calc(100% - 2rem);
+}
+
+/* Phones: the rail becomes a bar across the top (labels stay hidden). */
+@media (max-width: 640px) {
+  .portal {
+    flex-direction: column;
+  }
+  .rail {
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    padding: var(--spacing-small) var(--spacing-medium);
+    padding-left: max(var(--spacing-medium), env(safe-area-inset-left));
+    padding-right: max(var(--spacing-medium), env(safe-area-inset-right));
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .rail__brand {
+    margin: 0 var(--spacing-small) 0 0;
+  }
+  .rail__version {
+    display: none;
+  }
+  .rail__items,
+  .rail__foot {
+    flex-direction: row;
+  }
+  .rail__foot {
+    margin: 0 0 0 auto;
+  }
+  .rail__avatar {
+    margin-top: 0;
+  }
+  .rail__label {
+    display: none;
+  }
 }
 .lab__notice {
   margin: 0 0 1rem;
@@ -2166,8 +2423,8 @@ select.field__input {
 .tag--update {
   display: inline-block;
   margin-left: 0.5rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 6px;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -2184,10 +2441,6 @@ select.field__input {
 }
 .row--archived td {
   opacity: 0.65;
-}
-.portal__user {
-  margin-right: 0.25rem;
-  white-space: nowrap;
 }
 
 /* ---- Editor extras -------------------------------------------------- */
@@ -2400,8 +2653,8 @@ select.field__input {
 .drawer__scrim {
   position: absolute;
   inset: 0;
-  background: rgba(3, 14, 22, 0.35);
-  backdrop-filter: blur(2px);
+  /* Command's overlay: neutral-700 at 70%. */
+  background: color-mix(in srgb, var(--neutral-700) 70%, transparent);
 }
 .drawer {
   position: absolute;
@@ -2762,13 +3015,13 @@ body.has-drawer {
 .tag--exam {
   background: var(--brand-soft);
   color: var(--brand);
-  border-color: color-mix(in srgb, #6366f1 30%, transparent);
+  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
 }
 .kind {
   display: inline-block;
   margin-right: 0.5rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 5px;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill);
   font-family: var(--mono);
   font-size: 0.65rem;
   font-weight: 600;
@@ -2782,7 +3035,7 @@ body.has-drawer {
 .kind--exam {
   color: var(--brand);
   background: var(--brand-soft);
-  border-color: color-mix(in srgb, #6366f1 30%, transparent);
+  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
 }
 .flow__card--optional {
   border-style: dashed;
@@ -2817,7 +3070,7 @@ body.has-drawer {
   gap: 0.25rem;
   margin-left: auto;
   padding: 0.1rem 0.45rem;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   font-size: 0.72rem;
   font-weight: 600;
   white-space: nowrap;
@@ -2876,17 +3129,17 @@ body.has-drawer {
   gap: 0.15rem;
   padding: 0.15rem;
   margin-bottom: 1rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--surface-3);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
 }
 .segmented__btn {
   font: inherit;
   font-size: 0.78rem;
   font-weight: 500;
-  padding: 0.3rem 0.65rem;
+  padding: 0.35rem 0.85rem;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
@@ -2897,7 +3150,7 @@ body.has-drawer {
 .segmented__btn.is-active {
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px rgba(3, 14, 22, 0.08);
 }
 .qreview,
 .resplist {
@@ -2916,7 +3169,7 @@ body.has-drawer {
   background: var(--surface);
 }
 .qreview__item--pending {
-  border-color: color-mix(in srgb, #f59e0b 40%, transparent);
+  border-color: color-mix(in srgb, var(--warn-dot) 40%, transparent);
 }
 .qreview__head,
 .resplist__head {
@@ -3017,7 +3270,7 @@ body.has-drawer {
   transition: border-color 0.2s;
 }
 .qcard--answered {
-  border-color: color-mix(in srgb, #6366f1 30%, var(--border));
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
 }
 .qcard__head {
   display: flex;
@@ -3076,7 +3329,7 @@ body.has-drawer {
   border-color: var(--border-strong);
 }
 .choice input {
-  accent-color: #4f46e5;
+  accent-color: var(--brand);
   width: 1.05rem;
   height: 1.05rem;
   flex: none;
@@ -3086,12 +3339,12 @@ body.has-drawer {
    under the pointer, and the hover border used to hide the selection). */
 .choice--on,
 .choice--on:hover {
-  border-color: #6366f1;
-  box-shadow: inset 0 0 0 1px #6366f1;
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
   background: var(--brand-soft);
 }
 .choice:has(input:focus-visible) {
-  outline: 2px solid #6366f1;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .choice--tf {
@@ -3406,7 +3659,7 @@ body.has-drawer {
 }
 .check input {
   margin-top: 0.2rem;
-  accent-color: #4f46e5;
+  accent-color: var(--brand);
 }
 
 /* Password field with a show / hide button inside it. */
@@ -3429,7 +3682,7 @@ body.has-drawer {
   width: 2rem;
   height: 2rem;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
@@ -3785,7 +4038,7 @@ body.has-drawer {
 .studio-chip {
   padding: 0.35rem 0.75rem;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--text-2);
   font: inherit;
@@ -4091,7 +4344,7 @@ body.has-drawer {
 }
 .call-btn--waiting {
   background: var(--warn-soft);
-  border-color: color-mix(in srgb, #f59e0b 55%, transparent);
+  border-color: color-mix(in srgb, var(--warn-dot) 55%, transparent);
   color: var(--text);
   animation: callPulse 2.2s ease-in-out infinite;
 }
@@ -4099,7 +4352,7 @@ body.has-drawer {
   color: var(--text-2);
   font-weight: 500;
   padding-left: 0.4rem;
-  border-left: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--warn-dot) 40%, transparent);
 }
 @keyframes callPulse {
   0%,
@@ -4120,7 +4373,7 @@ body.has-drawer {
 
 /* -------------------- 1.20.0: help queue (monitor) ---------------------- */
 .help-queue {
-  border-color: color-mix(in srgb, #f59e0b 45%, transparent);
+  border-color: color-mix(in srgb, var(--warn-dot) 45%, transparent);
   background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface));
 }
 .help-queue__head {

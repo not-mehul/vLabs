@@ -3,7 +3,25 @@ import { useAuth } from '../context/AuthContext.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import Icon from './Icon.jsx';
 
-/** Chrome for the instructor portal: top nav + account + logout. */
+const NAV = [
+  { to: '/instructor', label: 'Sessions', icon: 'users', end: true },
+  { to: '/instructor/templates', label: 'Templates', icon: 'file' },
+  { to: '/instructor/admin', label: 'Admin', icon: 'settings' },
+];
+
+/** Up to two initials for the account avatar at the foot of the rail. */
+function initials(name = '') {
+  const parts = name.split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+}
+
+/**
+ * Chrome for the instructor portal, laid out like Verkada Command: an icon
+ * rail on the left (sections at the top; theme, sign out and the account at
+ * the foot), the page on the grey "back" surface beside it. Each rail item's
+ * label is real text (its accessible name), shown as a tooltip on hover and
+ * focus. Below 640px the rail becomes a bar across the top.
+ */
 export default function PortalShell({ children }) {
   const { logout, instructor } = useAuth();
   const navigate = useNavigate();
@@ -15,58 +33,63 @@ export default function PortalShell({ children }) {
   }
 
   const onAdminPage = location.pathname === '/instructor/admin';
+  const username = instructor?.username || '';
 
   return (
     <div className="portal">
       <a className="skip-link" href="#portal-main">
         Skip to content
       </a>
-      <header className="portal__nav">
-        <Link to="/instructor" className="brand brand--sm">
+      <nav className="rail" aria-label="Primary">
+        <Link to="/instructor" className="rail__brand" title={`vLabs v${__APP_VERSION__}`}>
           <span className="brand__mark" aria-hidden="true" />
-          <span className="brand__name">vLabs</span>
-          <span className="brand__tag">Instructor</span>
-          <span className="brand__version" title="vLabs version">
+          <span className="visually-hidden">vLabs home</span>
+          <span className="rail__version" aria-hidden="true">
             v{__APP_VERSION__}
           </span>
         </Link>
-        <nav className="portal__links" aria-label="Primary">
-          <NavLink to="/instructor" end className="portal__link">
-            Sessions
-          </NavLink>
-          <NavLink to="/instructor/templates" className="portal__link">
-            Templates
-          </NavLink>
-          <NavLink to="/instructor/admin" className="portal__link">
-            Admin
-          </NavLink>
-        </nav>
-        <div className="portal__actions">
-          {instructor?.username && (
-            <span className="portal__user muted small" title="Signed in as">
-              {instructor.username}
-            </span>
-          )}
-          <ThemeToggle />
-          <button className="btn btn--ghost btn--sm" onClick={handleLogout}>
-            <Icon name="logout" size={15} /> Sign out
+        <div className="rail__items">
+          {NAV.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className="rail__item">
+              <Icon name={item.icon} size={22} />
+              <span className="rail__label">{item.label}</span>
+            </NavLink>
+          ))}
+        </div>
+        <div className="rail__foot">
+          <ThemeToggle className="rail__item" labelClass="rail__label" />
+          <button type="button" className="rail__item" onClick={handleLogout}>
+            <Icon name="logout" size={21} />
+            <span className="rail__label">Sign out</span>
           </button>
+          {username && (
+            <Link
+              to="/instructor/admin"
+              className="rail__avatar"
+              title={`Signed in as ${username}`}
+              aria-label={`Account: ${username}`}
+            >
+              {initials(username)}
+            </Link>
+          )}
         </div>
-      </header>
-      {instructor?.must_change_password && !onAdminPage && (
-        <div className="banner banner--warn portal__banner" role="status">
-          <span>
-            <strong>You are signed in with a temporary password.</strong> Choose your own before
-            running a class.
-          </span>
-          <Link className="btn btn--sm btn--primary" to="/instructor/admin#password">
-            Change password
-          </Link>
-        </div>
-      )}
-      <main id="portal-main" className="portal__main">
-        {children}
-      </main>
+      </nav>
+      <div className="portal__body">
+        {instructor?.must_change_password && !onAdminPage && (
+          <div className="banner banner--warn portal__banner" role="status">
+            <span>
+              <strong>You are signed in with a temporary password.</strong> Choose your own before
+              running a class.
+            </span>
+            <Link className="btn btn--sm btn--primary" to="/instructor/admin#password">
+              Change password
+            </Link>
+          </div>
+        )}
+        <main id="portal-main" className="portal__main">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

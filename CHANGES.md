@@ -1252,3 +1252,33 @@ and `last_break_message`; lab participants add `help_requested_at` and
 - CI: `actions/checkout` and `actions/setup-node` v4 → v7. The v4 actions
   target Node 20, which GitHub has deprecated on its runners (every job
   warned); v7 runs on Node 24. The jobs' own Node stays 22, as on the Pi.
+
+## Unreleased — the Verkada Command look
+
+- **Design tokens from Verkada Command.** Colours (light and dark), spacing
+  and rounding are Command's own values: a grey page with white cards on it,
+  the Brand 600 blue (`#0285c8`) for primary actions and selection, Command's
+  neutral and slate scales for text and dividers, and its green / yellow /
+  red status colours. Cards are flat (no shadows); only menus, drawers and
+  dialogs float.
+- **Poppins** replaces Inter: the Verkada brand's alternate to TT Norms
+  (which Command uses and which is licensed). `@fontsource/poppins` replaces
+  `@fontsource/inter` in the client.
+- **Instructor portal: Command's icon rail.** The top bar is replaced by a
+  rail on the left (Sessions, Templates, Admin; dark mode, sign out and the
+  account at the foot). Labels appear as blue pill tooltips; the active
+  section is a filled blue circle. On phones the rail is a bar across the
+  top.
+- **Command controls everywhere:** pill buttons and fields (40 px, semibold),
+  circular icon buttons, status pills with a coloured dot, sentence-case
+  table headers on a light band, pill tags and segmented controls, Command's
+  overlay behind drawers, a thinner (1.5 px) icon stroke, and new rail icons
+  (people, document, cog).
+- Participant pages follow: a white lab header, a dark seat badge, flat
+  cards, sentence-case section eyebrows. The favicon, app icons, manifest and
+  browser theme colours use the Command blue and greys.
+
+### Upgrading
+
+Run `npm install --prefix client` once (new font package) and commit the
+updated `client/package-lock.json`.
