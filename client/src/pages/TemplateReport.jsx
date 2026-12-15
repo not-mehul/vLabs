@@ -133,11 +133,15 @@ export default function TemplateReport() {
                     <strong>{c.step_title}</strong>{' '}
                     <span className="muted">· {c.section_title}</span>
                     <div className="muted small">
-                      {c.wrong} wrong answer{c.wrong === 1 ? '' : 's'} from {c.with_wrong} of{' '}
-                      {c.reached}
-                      {c.unlocked_by_instructor > 0 &&
-                        ` · unlocked by an instructor ${c.unlocked_by_instructor}×`}
-                      {c.stuck > 0 && ` · ${c.stuck} never got past it`}
+                      {[
+                        c.wrong > 0 &&
+                          `${c.wrong} wrong answer${c.wrong === 1 ? '' : 's'} from ${c.with_wrong} of ${c.reached}`,
+                        c.unlocked_by_instructor > 0 &&
+                          `unlocked by an instructor for ${c.unlocked_by_instructor} of ${c.reached}`,
+                        c.stuck > 0 && `${c.stuck} never got past it`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </div>
                   </li>
                 ))}

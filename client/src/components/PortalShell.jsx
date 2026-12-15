@@ -4,9 +4,25 @@ import ThemeToggle from './ThemeToggle.jsx';
 import Icon from './Icon.jsx';
 
 const NAV = [
-  { to: '/instructor', label: 'Sessions', icon: 'users', end: true },
-  { to: '/instructor/templates', label: 'Templates', icon: 'file' },
-  { to: '/instructor/admin', label: 'Admin', icon: 'settings' },
+  {
+    to: '/instructor',
+    label: 'Sessions',
+    icon: 'users',
+    // The dashboard and every session monitor.
+    match: (p) => p === '/instructor' || p.startsWith('/instructor/sessions/'),
+  },
+  {
+    to: '/instructor/templates',
+    label: 'Templates',
+    icon: 'file',
+    match: (p) => p.startsWith('/instructor/templates'),
+  },
+  {
+    to: '/instructor/admin',
+    label: 'Admin',
+    icon: 'settings',
+    match: (p) => p.startsWith('/instructor/admin'),
+  },
 ];
 
 /** Up to two initials for the account avatar at the foot of the rail. */
@@ -50,7 +66,12 @@ export default function PortalShell({ children }) {
         </Link>
         <div className="rail__items">
           {NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className="rail__item">
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={() => `rail__item${item.match(location.pathname) ? ' active' : ''}`}
+              aria-current={item.match(location.pathname) ? 'page' : undefined}
+            >
               <Icon name={item.icon} size={22} />
               <span className="rail__label">{item.label}</span>
             </NavLink>

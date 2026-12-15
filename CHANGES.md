@@ -1253,7 +1253,11 @@ and `last_break_message`; lab participants add `help_requested_at` and
   target Node 20, which GitHub has deprecated on its runners (every job
   warned); v7 runs on Node 24. The jobs' own Node stays 22, as on the Pi.
 
-## Unreleased — the Verkada Command look
+## 1.22.0 — the Verkada Command look, live updates, reports, Node 24
+
+The production-readiness next steps from 1.21.0, plus a new look.
+
+### The Verkada Command look
 
 - **Design tokens from Verkada Command.** Colours (light and dark), spacing
   and rounding are Command's own values: a grey page with white cards on it,
@@ -1271,14 +1275,58 @@ and `last_break_message`; lab participants add `help_requested_at` and
   top.
 - **Command controls everywhere:** pill buttons and fields (40 px, semibold),
   circular icon buttons, status pills with a coloured dot, sentence-case
-  table headers on a light band, pill tags and segmented controls, Command's
-  overlay behind drawers, a thinner (1.5 px) icon stroke, and new rail icons
-  (people, document, cog).
+  table headers on a light band, pill tags and segmented controls, flat
+  stat rows, Command's overlay behind drawers, a thinner (1.5 px) icon
+  stroke, and new icons (people, document, cog, chart).
 - Participant pages follow: a white lab header, a dark seat badge, flat
   cards, sentence-case section eyebrows. The favicon, app icons, manifest and
   browser theme colours use the Command blue and greys.
 
+### New
+
+- **Live updates.** Monitors and participant devices hold a Server-Sent
+  Events stream (`GET /api/sessions/:id/events`,
+  `GET /api/participant/events`) and refetch the moment something changes:
+  a join, a checkpoint, a help call, an autosave (monitors); a break, a
+  pushed version, an extension, an answered help call, the end of the
+  session (devices). A participant's own actions reach the monitors only,
+  so a full class autosaving never wakes each other's devices. Polling stays
+  as a safety net: monitors every 30 s (5 s without the stream), devices
+  every 60 s (15 s). Streams carry no data, re-check access on every change
+  and every 10 s (ending with the REST code, e.g. `SESSION_ENDED`), send the
+  token in the Authorization header (never in a URL), are capped at 4 per
+  seat or instructor, and close on shutdown. The Pi's Caddyfile no longer
+  compresses them (a compressor buffers events).
+- **Reports across classes.** `GET /api/templates/:id/report` and a report
+  page (chart button on the Templates list): every class run from a lab
+  template, matched across versions by stable step ids — where people get
+  stuck (wrong answers, instructor unlocks, never got past), time per
+  section (average, median, against the allocation), hint and solution use,
+  completion rate and median time to complete. Aggregates only: no names or
+  answers. Exams are not covered yet (`409 REPORT_LAB_ONLY`).
+- **Writing help in the template editor.** A Help button opens a drawer with
+  the Markdown a body understands, the built-in placeholders, formula
+  identifiers and every function (with worked examples), checkpoint values
+  and formats, saving an answer, and images, each with a snippet to copy.
+  Built from the same lists the server validates with (tested).
+
+### Platform
+
+- **Node 24 LTS** (Node 22 reaches end of life on 2027-04-30). `install.sh`
+  installs NodeSource 24.x; `update.sh` moves an older Pi to Node 24 before
+  installing (one-way: a later rollback runs the older vLabs on Node 24). CI
+  runs on Node 24; `engines` is `>=24`.
+- **better-sqlite3 13** (from 11): N-API, with prebuilt binaries in the
+  package (Pi arm64 included); same API.
+- **React 19.3** (from 18.3). The client used none of the removed APIs.
+- **ESLint stays on 9:** eslint-plugin-react 7.37.5 is still its latest
+  release and does not support ESLint 10 (checked 2026-12-15).
+
 ### Upgrading
 
-Run `npm install --prefix client` once (new font package) and commit the
-updated `client/package-lock.json`.
+`deploy/pi/update.sh` as usual: it upgrades the Pi to Node 24 first, then
+installs (better-sqlite3 13 comes prebuilt), builds and restarts, and the
+Caddy refresh re-renders the Caddyfile. No migration (schema 16).
+
+Developers: run `npm install` in the root, `server/` and `client/` (new and
+upgraded packages) and commit the three lockfiles; Node 24 is required.
