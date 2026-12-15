@@ -14,6 +14,7 @@ const Templates = lazy(() => import('./pages/Templates.jsx'));
 const TemplateEditor = lazy(() => import('./pages/TemplateEditor.jsx'));
 const SessionMonitor = lazy(() => import('./pages/SessionMonitor.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
+const TemplateReport = lazy(() => import('./pages/TemplateReport.jsx'));
 
 /** Gate instructor-only routes behind a token. */
 function RequireInstructor({ children }) {
@@ -50,6 +51,14 @@ export default function App() {
           element={
             <RequireInstructor>
               <Templates />
+            </RequireInstructor>
+          }
+        />
+        <Route
+          path="/instructor/templates/:id/report"
+          element={
+            <RequireInstructor>
+              <TemplateReport />
             </RequireInstructor>
           }
         />

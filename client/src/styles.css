@@ -2041,10 +2041,12 @@ select.field__input {
   margin-bottom: 1.5rem;
   flex-wrap: wrap;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   padding: var(--panel-pad);
-  box-shadow: var(--shadow-sm);
+}
+:root[data-theme='dark'] .stat-row {
+  border-color: var(--slate-800);
 }
 .stat {
   display: flex;
@@ -2063,11 +2065,9 @@ select.field__input {
   font-variant-numeric: tabular-nums;
 }
 .stat__label {
-  color: var(--text-3);
-  font-size: 0.7rem;
+  color: var(--text-2);
+  font-size: 0.8125rem;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   margin-top: 0.4rem;
 }
 
@@ -2754,7 +2754,7 @@ select.field__input {
 .timebars__fill {
   display: block;
   height: 100%;
-  background: var(--brand-grad);
+  background: var(--brand-600);
   border-radius: 999px;
   transition: width 0.4s;
 }
@@ -4442,4 +4442,23 @@ body.has-drawer {
   background: var(--warn-soft);
   color: var(--warn);
   border-color: transparent;
+}
+
+/* ------------------- 1.22.0: reports across classes -------------------- */
+.report__bar {
+  width: 100%;
+  min-width: 6rem;
+}
+.report__fill--over {
+  background: var(--warn-dot);
+}
+.report__fill--wrong {
+  background: var(--red-300);
+}
+.report__hardest {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }

@@ -1463,4 +1463,190 @@ function examExport(row) {
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Reports across classes (1.22.0)                                            */
+/* -------------------------------------------------------------------------- */
+
+const reportQ = {
+  sessions: db.prepare(
+    "SELECT * FROM sessions WHERE template_id = ? AND COALESCE(kind, 'lab') = ? ORDER BY created_at, id",
+  ),
+};
+
+const avg = (xs) => (xs.length ? Math.round(xs.reduce((n, x) => n + x, 0) / xs.length) : null);
+function median(xs) {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+
+/**
+ * One report over every class run from a LAB template: where people get
+ * stuck (checkpoint attempts, wrong answers, instructor unlocks), how long
+ * each section takes, and hint / solution use. Aggregates only: no names or
+ * answers. Each session is read against its own copy of the manual and
+ * matched to the template by stable section / step ids (1.20.0), so classes
+ * that ran different versions line up; ids the current template no longer
+ * has are listed at the end as `removed`.
+ */
+export function labTemplateReport(template) {
+  const current = jsonArray(template.content);
+  const sessionsOut = [];
+  const sections = new Map(); // section id -> aggregate
+  const checkpoints = new Map(); // step id -> aggregate
+  const help = new Map(); // step id -> { hints, solutions }
+  const totals = { sessions: 0, participants: 0, completed: 0, completed_seconds: [] };
+
+  const sectionAgg = (id, title, order) => {
+    if (!sections.has(id)) {
+      sections.set(id, { id, title, order, reached: 0, seconds: [], minutes: null });
+    }
+    return sections.get(id);
+  };
+  const stepAgg = (map, id, init) => {
+    if (!map.has(id)) map.set(id, init());
+    return map.get(id);
+  };
+  // Template order first; ids only older versions had keep their own order after.
+  const order = new Map();
+  current.forEach((sec, si) => {
+    order.set(sec.id, [si, -1]);
+    (sec.steps || []).forEach((st, sti) => order.set(st.id, [si, sti]));
+  });
+  const orderOf = (id, fallback) => order.get(id) || [10_000 + fallback[0], fallback[1]];
+
+  for (const row of reportQ.sessions.all(template.id, 'lab')) {
+    const content = contentOf(row);
+    const breaks = breaksOf(row);
+    const people = q.participants.all(row.id).map((p) => participantDetail(p, content, breaks));
+    const completed = people.filter((p) => p.complete);
+    totals.sessions += 1;
+    totals.participants += people.length;
+    totals.completed += completed.length;
+    totals.completed_seconds.push(...completed.map((p) => p.total_seconds));
+    sessionsOut.push({
+      id: row.id,
+      title: row.title,
+      template_version: row.template_version,
+      status: sessionStatus(row),
+      created_at: row.created_at,
+      participants: people.length,
+      completed: completed.length,
+    });
+
+    content.forEach((sec, si) => {
+      const sid = sec.id || `index:${si}`;
+      const agg = sectionAgg(sid, sec.title || `Section ${si + 1}`, orderOf(sid, [si, -1]));
+      if (sec.minutes) agg.minutes = sec.minutes;
+      for (const p of people) {
+        const secs = p.section_seconds[si] || 0;
+        if (secs > 0 || p.furthest_section >= si) agg.reached += 1;
+        if (secs > 0) agg.seconds.push(secs);
+      }
+    });
+
+    const stepId = (si, sti) => content[si]?.steps?.[sti]?.id || `index:${si}.${sti}`;
+    for (const p of people) {
+      for (const c of p.checkpoints) {
+        const id = stepId(c.section_index, c.step_index);
+        const agg = stepAgg(checkpoints, id, () => ({
+          id,
+          section_title: c.section_title,
+          step_title: c.step_title,
+          prompt: c.prompt,
+          mode: c.mode,
+          order: orderOf(id, [c.section_index, c.step_index]),
+          reached: 0,
+          cleared: 0,
+          unlocked_by_instructor: 0,
+          attempts: 0,
+          wrong: 0,
+          with_wrong: 0,
+          stuck: 0,
+        }));
+        const reached = c.cleared || c.can_unlock || c.attempt_count > 0;
+        if (!reached) continue;
+        agg.reached += 1;
+        if (c.cleared) agg.cleared += 1;
+        if (c.cleared_by) agg.unlocked_by_instructor += 1;
+        agg.attempts += c.attempt_count;
+        agg.wrong += c.wrong_attempts.length;
+        if (c.wrong_attempts.length) agg.with_wrong += 1;
+        if (!c.cleared) agg.stuck += 1;
+      }
+      for (const h of p.hints) {
+        const id = stepId(h.section_index, h.step_index);
+        stepAgg(help, id, () => ({
+          hints: 0,
+          solutions: 0,
+          title: h.step_title,
+          section_title: h.section_title,
+          order: orderOf(id, [h.section_index, h.step_index]),
+        })).hints += 1;
+      }
+      for (const s of p.solutions) {
+        const id = stepId(s.section_index, s.step_index);
+        stepAgg(help, id, () => ({
+          hints: 0,
+          solutions: 0,
+          title: s.step_title,
+          section_title: s.section_title,
+          order: orderOf(id, [s.section_index, s.step_index]),
+        })).solutions += 1;
+      }
+    }
+  }
+
+  const byOrder = (a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1];
+  const currentIds = new Set(order.keys());
+  // Titles from the template as it is now, where the id still exists.
+  const currentTitle = new Map();
+  current.forEach((sec) => {
+    currentTitle.set(sec.id, sec.title);
+    (sec.steps || []).forEach((st) => currentTitle.set(st.id, st.title));
+  });
+  const finish = (x) => {
+    const { order: _order, ...rest } = x;
+    return { ...rest, removed: !currentIds.has(x.id) };
+  };
+
+  return {
+    template: {
+      id: template.id,
+      title: template.title,
+      kind: template.kind,
+      version: template.version,
+    },
+    totals: {
+      sessions: totals.sessions,
+      participants: totals.participants,
+      completed: totals.completed,
+      completion_rate: totals.participants ? totals.completed / totals.participants : null,
+      median_completed_seconds: median(totals.completed_seconds),
+    },
+    sessions: sessionsOut,
+    sections: [...sections.values()].sort(byOrder).map((s) =>
+      finish({
+        ...s,
+        title: currentTitle.get(s.id) || s.title,
+        avg_seconds: avg(s.seconds),
+        median_seconds: median(s.seconds),
+        seconds: undefined,
+      }),
+    ),
+    checkpoints: [...checkpoints.values()].sort(byOrder).map((c) =>
+      finish({
+        ...c,
+        step_title: currentTitle.get(c.id) || c.step_title,
+        avg_attempts: c.reached ? Math.round((c.attempts / c.reached) * 10) / 10 : null,
+      }),
+    ),
+    help: [...help.entries()]
+      .map(([id, h]) => ({ id, ...h }))
+      .sort(byOrder)
+      .map((h) => finish({ ...h, title: currentTitle.get(h.id) || h.title })),
+  };
+}
+
 export default router;

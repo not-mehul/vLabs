@@ -230,6 +230,13 @@ const P = {
       <path d="M9 13h6M9 17h4" />
     </>
   ),
+  // Reports — bars on a baseline
+  chart: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 16v-5M12 16V6M17 16v-8" />
+    </>
+  ),
   // Admin / settings — a cog
   settings: (
     <>
