@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, 'claude/**', 'smarty/**']
+    # Every branch: since 1.22.0 the repository keeps one release branch
+    # (v1.22.0), which is also the default branch.
+    branches: ['**']
   pull_request:
 
 permissions:

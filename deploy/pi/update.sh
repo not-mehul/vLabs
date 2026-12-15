@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Update a running Pi to the latest main: backup → git pull → install → build →
+# Update a running Pi to the latest commit of its branch: backup → git pull → install → build →
 # restart → health check. Rolls the code back if the new version fails to boot,
 # and restores the backup too when the new version had already migrated the
 # database (an older vLabs refuses to start on a newer schema).
@@ -45,7 +45,7 @@ if [[ -n "$TARGET_REF" ]]; then
   as_admin "git merge --ff-only 'origin/$TARGET_REF' 2>/dev/null || true"
 else
   if ! git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
-    echo "  HEAD has no upstream (pinned to a tag?). Pass a branch or tag: update.sh main" >&2
+    echo "  HEAD has no upstream (pinned to a tag?). Pass a branch or tag: update.sh v1.22.0" >&2
     exit 1
   fi
   as_admin "git merge --ff-only '@{u}'"
