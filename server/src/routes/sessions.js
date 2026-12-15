@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db/index.js';
-import { requireInstructor } from '../middleware/auth.js';
+import { requireInstructor, instructorDenial } from '../middleware/auth.js';
+import { openStream } from '../lib/liveEvents.js';
 import { asyncHandler, httpError, idParam } from '../middleware/errorHandler.js';
 import { isoInMinutes, nowIso, secondsBetween, parseUtc } from '../lib/time.js';
 import {
@@ -965,6 +966,27 @@ function examSessionDetail(row, viewerId) {
 }
 
 /** GET /api/sessions/:id — detail + live analytics dashboard data. */
+/**
+ * GET /api/sessions/:id/events — live updates for a monitor (1.22.0): a
+ * Server-Sent Events stream with `change` whenever anyone in the session acts
+ * (join, checkpoint, help call, autosave…; bursts are coalesced). Any
+ * instructor may watch, as with GET /:id. The monitor refetches on `change`.
+ */
+router.get('/:id/events', (req, res) => {
+  const row = viewableOr404(req);
+  const claims = req.instructorClaims;
+  openStream(req, res, {
+    sessionId: row.id,
+    channels: [`session:${row.id}`],
+    key: `instructor:${req.instructor.id}:${row.id}`,
+    check: () =>
+      instructorDenial(claims) ||
+      (q.byId.get(row.id)
+        ? null
+        : { status: 404, error: 'Session not found', code: 'SESSION_DELETED' }),
+  });
+});
+
 router.get('/:id', (req, res) => {
   const row = viewableOr404(req);
   if (isExam(row)) return res.json(examSessionDetail(row, req.instructor.id));

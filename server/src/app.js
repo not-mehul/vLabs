@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import config from './config.js';
 import db from './db/index.js';
 import { requestLogger } from './lib/logger.js';
+import { publishSessionChange } from './lib/liveEvents.js';
 import { checkClockJump } from './lib/clock.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
@@ -94,6 +95,25 @@ export function createApp({
   app.use(express.json({ limit: '1mb' }));
 
   app.use(requestLogger());
+
+  // Live updates (lib/liveEvents.js): every successful write that concerns a
+  // session wakes the streams that care. A participant's own writes (on
+  // req.session via requireParticipant; joins on res.locals) reach the
+  // monitors only; instructor writes under /api/sessions/:id reach every
+  // device in the session, or one seat for /participants/:pid/….
+  app.use('/api', (req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+    res.on('finish', () => {
+      if (res.statusCode >= 400) return;
+      const m = /^\/api\/sessions\/(\d+)(?:\/participants\/(\d+))?(?:[/?]|$)/.exec(req.originalUrl);
+      if (m) publishSessionChange(Number(m[1]), m[2] ? { seat: Number(m[2]) } : 'class');
+      else {
+        const id = req.session?.id ?? res.locals.liveSessionId;
+        if (id) publishSessionChange(id, 'monitors');
+      }
+    });
+    next();
+  });
 
   // Before anything reads the time: if the clock jumped since the last check,
   // active sessions are shifted first (lib/clock.js), so no request sees a

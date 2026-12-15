@@ -240,7 +240,7 @@ function usePolled(loader) {
     },
     [loader],
   );
-  usePolling(reload, 5000);
+  usePolling(reload, 5000, { live: true });
   return { d, error, reload };
 }
 

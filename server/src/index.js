@@ -1,6 +1,7 @@
 import config from './config.js';
 import db, { schema } from './db/index.js';
 import { log } from './lib/logger.js';
+import { closeAllStreams } from './lib/liveEvents.js';
 
 const RED = '\x1b[31m';
 const YELLOW = '\x1b[33m';
@@ -192,6 +193,8 @@ function shutdown(signal) {
   }, 8_000);
   force.unref();
 
+  // Live-update streams never finish on their own; end them so close() can.
+  closeAllStreams();
   server.close(() => {
     try {
       db.close(); // checkpoints the WAL so the data file is self-contained

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { api, ApiError, participantSession, clockOffset } from '../api.js';
+import { useLiveUpdates } from '../hooks/useLiveUpdates.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import StepCard from '../components/StepCard.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -156,12 +157,23 @@ export default function Lab() {
     }
   }, [token, load]);
 
+  // Live updates (1.22.0): the instructor's changes (a break, a pushed
+  // version, an answered help call, the end of the session) arrive at once;
+  // the liveness poll is then only a slow safety net.
+  const live = useLiveUpdates('/participant/events', token, {
+    onChange: pollStatus,
+    onEnd: pollStatus,
+  });
+
+  useEffect(() => {
+    if (token) load(); // full manual once on mount…
+  }, [token, load]);
+
   useEffect(() => {
     if (!token) return undefined;
-    load(); // full manual once on mount…
-    const id = setInterval(pollStatus, 15000); // …then just poll liveness
+    const id = setInterval(pollStatus, live.connected ? 60000 : 15000); // …then poll liveness
     return () => clearInterval(id);
-  }, [token, load, pollStatus]);
+  }, [token, pollStatus, live.connected]);
 
   // Report the section being viewed (drives analytics + progress high-water
   // mark), then refresh so the progress bar / Finish button update promptly.

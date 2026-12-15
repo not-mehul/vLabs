@@ -75,7 +75,7 @@ export default function SectionDrawer({ sessionId, index, onClose, onParticipant
     },
     [call, sessionId, index],
   );
-  usePolling(load, 5000);
+  usePolling(load, 5000, { live: true });
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();

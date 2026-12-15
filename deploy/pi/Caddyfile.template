@@ -17,7 +17,10 @@
 
 __HTTPS_SITES__ {
 	tls internal
-	encode zstd gzip
+	# Compress everything except the live-update streams (Server-Sent Events,
+	# 1.22.0): a compressor buffers, so events would arrive late.
+	@compressible not path_regexp ^/api/(participant|sessions/[0-9]+)/events$
+	encode @compressible zstd gzip
 
 	# Node binds loopback only (HOST=127.0.0.1 in /etc/vlabs/vlabs.env) and
 	# trusts exactly one proxy hop (TRUST_PROXY=1) for X-Forwarded-For.
