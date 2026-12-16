@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import db from '../db/index.js';
 import { ipKey, limiterDefaults } from './rateLimit.js';
 

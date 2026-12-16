@@ -1,11 +1,11 @@
 {
   "name": "vlabs-client",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "description": "SPA frontend for the vLabs dynamic lab manual",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "vite",
@@ -14,16 +14,16 @@
     "test": "node --test \"tests/*.test.js\""
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "dompurify": "^3.5.1",
-    "marked": "^18.4.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "marked": "^18.4.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-router": "^7.9.4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",
-    "vite": "^8.4.1"
+    "vite": "^8.4.4"
   }
 }

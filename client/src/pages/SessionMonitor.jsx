@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { usePolling } from '../hooks/usePolling.js';
+import { LiveContext, useLiveUpdates } from '../hooks/useLiveUpdates.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useParams, useNavigate, Link } from 'react-router';
 import { api, copyToClipboard, clockOffset } from '../api.js';
 import { downloadFile } from '../lib/files.js';
@@ -86,7 +88,7 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
     },
     [call, sessionId, participantId],
   );
-  usePolling(load, 5000);
+  usePolling(load, 5000, { live: true });
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -392,7 +394,23 @@ function ParticipantDrawer({ sessionId, participantId, readOnly, onClose, onRemo
   );
 }
 
+/**
+ * The monitor holds a live-update stream (1.22.0) for its session: every
+ * view below that polls with `{ live: true }` refetches as soon as anyone in
+ * the session acts, and polls only as a slow safety net while it is up.
+ */
 export default function SessionMonitor() {
+  const { id } = useParams();
+  const { token } = useAuth();
+  const live = useLiveUpdates(`/sessions/${id}/events`, token);
+  return (
+    <LiveContext.Provider value={live}>
+      <SessionMonitorView />
+    </LiveContext.Provider>
+  );
+}
+
+function SessionMonitorView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { call } = useInstructorApi();
@@ -426,7 +444,7 @@ export default function SessionMonitor() {
     },
     [call, id],
   );
-  usePolling(refresh, 5000);
+  usePolling(refresh, 5000, { live: true });
 
   // Join addresses: they change when the Pi is moved to another network.
   const [joinUrls, setJoinUrls] = useState([]);

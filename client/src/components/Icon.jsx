@@ -1,8 +1,8 @@
 /**
  * Minimal geometric line-icon set.
  *
- * Original icons drawn on a 24×24 grid with a consistent 1.75px stroke and
- * round joins — a clean, technical style. Icons inherit `currentColor` so they
+ * Original icons drawn on a 24×24 grid with a consistent 1.5px stroke and
+ * round joins — the light, technical line style of Verkada Command. Icons inherit `currentColor` so they
  * take on the surrounding text colour, and expose an accessible label via
  * `title`/`aria-label` when used on their own.
  */
@@ -213,9 +213,40 @@ const P = {
       <path d="M7.6 7.2a7 7 0 1 0 8.8 0" />
     </>
   ),
+  // Portal navigation (the icon rail): sessions = people in a class
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3.25" />
+      <path d="M3.5 19c.6-3 2.8-5 5.5-5s4.9 2 5.5 5" />
+      <path d="M15.5 5.2a3.2 3.2 0 0 1 0 5.9" />
+      <path d="M17.5 14.3c1.6.6 2.7 2.3 3 4.7" />
+    </>
+  ),
+  // Templates — a document
+  file: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 3v5h5" />
+      <path d="M9 13h6M9 17h4" />
+    </>
+  ),
+  // Reports — bars on a baseline
+  chart: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 16v-5M12 16V6M17 16v-8" />
+    </>
+  ),
+  // Admin / settings — a cog
+  settings: (
+    <>
+      <path d="M9.5 5.36 10.16 2.93h3.68l.66 2.43.43.17 2.18-1.24 2.6 2.6-1.24 2.18.17.43 2.43.66v3.68l-2.43.66-.17.43 1.24 2.18-2.6 2.6-2.18-1.24-.43.17-.66 2.43h-3.68l-.66-2.43-.43-.17-2.18 1.24-2.6-2.6 1.24-2.18-.17-.43-2.43-.66v-3.68l2.43-.66.17-.43-1.24-2.18 2.6-2.6 2.18 1.24Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
 };
 
-export default function Icon({ name, size = 20, strokeWidth = 1.75, className = '', title }) {
+export default function Icon({ name, size = 20, strokeWidth = 1.5, className = '', title }) {
   const path = P[name];
   if (!path) return null;
   return (

@@ -23,6 +23,7 @@ import { Field, MarkdownField, StudioContext } from '../components/studio/fields
 import LabContent from '../components/studio/LabContent.jsx';
 import ExamContent from '../components/studio/ExamContent.jsx';
 import VariablesPanel from '../components/studio/VariablesPanel.jsx';
+import HelpPanel from '../components/studio/HelpPanel.jsx';
 import PreviewPanel from '../components/studio/PreviewPanel.jsx';
 import AuditPanel from '../components/studio/AuditPanel.jsx';
 import ImageLibrary from '../components/studio/ImageLibrary.jsx';
@@ -76,6 +77,8 @@ export default function TemplateEditor() {
   const [baseline, setBaseline] = useState('');
   const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useState('content');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [errorDetails, setErrorDetails] = useState([]);
@@ -482,6 +485,14 @@ export default function TemplateEditor() {
             >
               <Icon name="undo" size={16} />
             </button>
+            <button
+              className="btn btn--ghost"
+              onClick={() => setHelpOpen(true)}
+              aria-haspopup="dialog"
+              title="Markdown, placeholders, formulas, checkpoints and images"
+            >
+              <Icon name="hint" size={16} /> Help
+            </button>
             <button className="btn btn--ghost" onClick={() => setShowImport(true)}>
               <Icon name="upload" size={16} /> Import
             </button>
@@ -694,6 +705,7 @@ export default function TemplateEditor() {
             </aside>
           </div>
         )}
+        {helpOpen && <HelpPanel kind={kind} onClose={closeHelp} />}
       </StudioContext.Provider>
     </PortalShell>
   );

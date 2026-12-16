@@ -188,6 +188,8 @@ export const api = {
   getTemplate: (token, id) => request(`/templates/${id}`, { token }),
   /** Change history, newest first: what each entry changed, no snapshots. */
   getTemplateAudit: (token, id) => request(`/templates/${id}/audit`, { token }),
+  /** Every class run from a lab template, aggregated (1.22.0). */
+  templateReport: (token, id) => request(`/templates/${id}/report`, { token }),
   /** One history entry with its full snapshot (revert). */
   getTemplateVersion: (token, id, entryId) =>
     request(`/templates/${id}/audit/${entryId}`, { token }),

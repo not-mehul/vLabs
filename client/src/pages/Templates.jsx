@@ -199,6 +199,16 @@ export default function Templates() {
                       <td className="muted col--lg">{formatDateTime(t.updated_at)}</td>
                       <td className="muted col--lg cell--nowrap">{t.updated_by || '—'}</td>
                       <td className="table__actions" {...stopRowClick}>
+                        {t.kind !== 'exam' && t.session_count > 0 && (
+                          <button
+                            className="btn btn--sm btn--icon btn--ghost"
+                            onClick={() => navigate(`/instructor/templates/${t.id}/report`)}
+                            title="Report across classes"
+                            aria-label={`Report for ${t.title}`}
+                          >
+                            <Icon name="chart" size={16} />
+                          </button>
+                        )}
                         <button
                           className="btn btn--sm btn--icon btn--ghost"
                           onClick={() => handleDuplicate(t)}

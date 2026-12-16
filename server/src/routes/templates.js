@@ -11,6 +11,7 @@ import { imageNames } from '../lib/images.js';
 import { jsonArray, jsonObject } from '../lib/json.js';
 import { nowIso } from '../lib/time.js';
 import { log } from '../lib/logger.js';
+import { labTemplateReport } from './sessions.js';
 
 const router = Router();
 
@@ -205,6 +206,21 @@ router.get('/:id/audit/:entryId', (req, res) => {
 /** GET /api/templates/:id — full template. */
 router.get('/:id', (req, res) => {
   res.json(rowToTemplate(loadOr404(req)));
+});
+
+/**
+ * GET /api/templates/:id/report — every class run from this lab, in one
+ * report (1.22.0): sections (average and median time), checkpoints (reached,
+ * cleared, attempts, wrong answers, instructor unlocks, still stuck) and
+ * hint / solution use, matched across versions by stable ids. Aggregates
+ * only. Archived templates still report. Exams: 409 for now.
+ */
+router.get('/:id/report', (req, res) => {
+  const row = loadOr404(req);
+  if (row.kind === 'exam') {
+    throw httpError(409, 'Reports cover labs for now', 'REPORT_LAB_ONLY');
+  }
+  res.json(labTemplateReport(row));
 });
 
 /** POST /api/templates — create. Body `kind: 'exam'` creates an exam; default lab. */

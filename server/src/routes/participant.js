@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import db from '../db/index.js';
-import { requireParticipant } from '../middleware/auth.js';
+import { requireParticipant, participantAccess } from '../middleware/auth.js';
 import { checkpointLimiter, contentLimiter, actionLimiter } from '../middleware/rateLimit.js';
 import {
   attemptsLeft,
@@ -14,6 +14,7 @@ import { httpError } from '../middleware/errorHandler.js';
 import { signParticipantToken } from '../lib/tokens.js';
 import { nowIso, parseUtc } from '../lib/time.js';
 import { log } from '../lib/logger.js';
+import { openStream } from '../lib/liveEvents.js';
 import { imageUrlMap } from '../lib/images.js';
 import { nextSeatNumber } from '../lib/seatSource.js';
 import { labProgress } from '../lib/labProgress.js';
@@ -194,6 +195,8 @@ function join(req, res) {
   if (problem) throw httpError(400, problem);
 
   const session = q.sessionByCode.get(roomCode);
+  // Live updates: app.js tells this session's monitors once the join succeeds.
+  if (session) res.locals.liveSessionId = session.id;
   // Uniform error for "wrong code" vs "expired" to avoid leaking which codes
   // exist (anti-enumeration).
   if (!session || parseUtc(session.expires_at) < Date.now()) {
@@ -265,11 +268,33 @@ router.post(
 router.use(requireParticipant);
 
 /**
- * Everything below except /status is LAB-only. Exam sessions are served by
+ * GET /api/participant/events — live updates for labs and exams (1.22.0).
+ * A Server-Sent Events stream: `change` whenever the session changes (a
+ * break, a pushed version, the instructor answering a help call…), `end`
+ * with the REST API's code (SESSION_ENDED, SEAT_REMOVED…) when the seat
+ * loses access. The device then refetches through the normal endpoints.
+ */
+router.get('/events', contentLimiter, (req, res) => {
+  const claims = req.participantClaims;
+  openStream(req, res, {
+    sessionId: req.session.id,
+    channels: [`class:${req.session.id}`, `seat:${req.participant.id}`],
+    key: `seat:${req.participant.id}`,
+    check: () => {
+      const access = participantAccess(claims);
+      return access.error ? access : null;
+    },
+  });
+});
+
+/**
+ * Everything below except /status and /events is LAB-only. Exam sessions are served by
  * routes/exam.js (mounted at /api/participant/exam, ahead of this router).
  */
 router.use((req, res, next) => {
-  if (req.path === '/status' || (req.session.kind || 'lab') === 'lab') return next();
+  if (req.path === '/status' || req.path === '/events' || (req.session.kind || 'lab') === 'lab') {
+    return next();
+  }
   res.status(409).json({ error: 'This session is an exam', code: 'WRONG_KIND' });
 });
 

@@ -1,9 +1,10 @@
 # vLabs production readiness
 
-Scope: the whole system as of **1.20.0** — server, data layer,
+Scope: the whole system as of **1.22.0** — server, data layer,
 authentication and authorisation, the lab and exam participant flows, the
 instructor portal and its template editor, deployment on the Raspberry Pi
-(systemd, Caddy, backups, updates) and CI. Checked 2026-11-30.
+(systemd, Caddy, backups, updates) and CI. Checked 2026-12-15 (1.20.0 in
+depth on 2026-11-30).
 
 The full audit was done at 1.5.1 and re-checked at each release that changed
 the exam model; a code-level audit at 1.18.1 is in
@@ -14,28 +15,29 @@ fixed is in [CHANGES.md](../CHANGES.md). This page is the current state.
 ## Verdict
 
 **Ready for classroom production on the Raspberry Pi**, once the
-[go-live checklist](#go-live-checklist) is done **and the 1.20.0 load tests
-below have been run on the Pi model you use**. What remains below are design
+[go-live checklist](#go-live-checklist) is done, **the load tests below have
+been run on the Pi model you use**, and the 1.22.0 browser checks are done. What remains below are design
 trade-offs and features to plan for, not blockers for a LAN classroom. A
 public/internet deployment needs the extra items marked **(hosted)**.
 
-## Verification at 1.20.0
+## Verification at 1.22.0
 
-1.20.0 was written in an environment without the npm registry, so its new
-dependency versions (Express 5, express-rate-limit 8, bcryptjs 3, Vite 8 with
-@vitejs/plugin-react 6, react-router 7) are exercised by the tests
-on a developer machine and in CI, not here. Rows marked _to run_ are for the
-release PR.
+1.22.0 was written in an environment without the npm registry: its new
+packages (Poppins, React 19.3, better-sqlite3 13) are exercised on a
+developer machine after `npm install` and in CI (Node 24). In the sandbox the
+server suite ran on Node 22 with better-sqlite3 mapped to `node:sqlite`.
+Rows marked _to run_ are for the release PR.
 
-| Check                                                                  | Result                                                                                                       |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Server test suite (`npm test --prefix server`)                         | 149 tests; all pass on the old dependency set except the Express-5-only SPA test; _to run_ on the new set    |
-| Client test suite (`npm test --prefix client`)                         | 61 / 61 pass (Markdown snapshot also checked against marked 18)                                              |
-| Lint and format check (as CI)                                          | Clean (ESLint 9; eslint-plugin-react does not support ESLint 10 yet)                                        |
-| Client production build (Vite 8)                                       | _to run_ (the bundle graph was checked with esbuild: the editor is only in its lazy chunk)                   |
-| Upgrade: a database written by 1.18.1 (schema 12) started on 1.20.0     | Migrations 13–15 run; integrity and foreign-key checks ok; the app works on it (`migrations.test.js`)        |
-| Browser checks: participant lab and exam, monitors, native editor, light and dark | _to run_                                                                                          |
-| `npm audit --omit=dev` (server, client)                                | _to run_ after `npm install` (react-router 7 clears the two moderate advisories of 1.19.0)                   |
+| Check                                                                        | Result                                                                                         |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Server test suite                                                            | 158 / 158 pass (incl. live updates and reports); _to run_ on Node 24 with better-sqlite3 13    |
+| Client test suite                                                            | 66 / 66 pass (incl. the SSE parser and the editor help)                                        |
+| Lint and format check (as CI)                                                | Clean (ESLint 9; eslint-plugin-react 7.37.5 does not support ESLint 10)                        |
+| Client production build (Vite 8, React 19)                                   | _to run_ (the whole client bundles with esbuild)                                                |
+| Upgrade: a 1.18.1 database (schema 12) started on 1.22.0                     | Migrations 13–16 run; integrity and foreign-key checks ok (`migrations.test.js`)               |
+| Browser checks: the Command look (light, dark, iPad, phone), live updates, report, writing help, participant lab and exam | _to run_                                                    |
+| `npm audit --omit=dev` (server, client)                                      | In CI                                                                                          |
+| Pi update from 1.21.0: Node 22 → 24, Caddyfile re-rendered, streams through Caddy | _to run_ (`update.sh`; then watch a monitor while a phone joins)                          |
 
 ### Load tests (load/README.md) — _to run on a Pi 4 and a Pi 5_
 
@@ -54,7 +56,7 @@ but never corrupts the database (WAL).
 
 ## Architecture in one paragraph
 
-One Node 22 process (Express 5) serves the API and the built React SPA
+One Node 24 process (Express 5) serves the API and the built React SPA
 (template editor included), bound to loopback behind Caddy, which terminates HTTPS with
 its internal CA on the Pi. State is one SQLite file in WAL mode
 (`/var/lib/vlabs`), including uploaded images. Instructors and participants
@@ -194,6 +196,39 @@ None of these block a LAN classroom deployment. Ordered by priority.
     uptime monitoring on `/api/health`, disk-space alerting, and log
     shipping. **(hosted)**
 
+## Next steps
+
+Planned after 1.21.0; most shipped in 1.22.0.
+
+### Done in 1.22.0
+
+1. **Node 24.** `install.sh` installs NodeSource 24.x; `update.sh` moves an
+   older Pi to Node 24 before installing (one-way); CI and `engines` are on
+   24; better-sqlite3 13 (prebuilt arm64). Node 22 ends 2027-04-30; Node 24
+   is supported until 2028-04-30 (Node 26 until 2029-04-30, if you later
+   want to skip ahead).
+2. **React 19.3.** No removed APIs were in use. The browser checks above
+   cover it.
+3. **Live monitor updates.** Server-Sent Events (`lib/liveEvents.js`) with
+   polling kept as a slow safety net; open streams honour the kill switch,
+   and a participant's own writes wake only the monitors.
+4. **Reports across classes.** `GET /api/templates/:id/report` and the
+   report page, for labs.
+5. **Writing help in the template editor.**
+
+### Still open
+
+6. **ESLint 10**, once eslint-plugin-react supports it
+   ([jsx-eslint/eslint-plugin-react#3977](https://github.com/jsx-eslint/eslint-plugin-react/issues/3977);
+   7.37.5, its latest on 2026-12-15, declares peer `eslint` up to ^9.7, and
+   ESLint 10 makes `npm ci` fail). Then remove the ESLint ignore rule in
+   `.github/dependabot.yml` and let the dev-tooling group update it.
+7. **Exam reports.** The cross-class report covers labs; exams could add
+   per-question scores and the most common wrong options.
+8. **Live updates beyond one process.** The event bus is in memory, like the
+   rate limits: fine on the Pi and a single VM; several processes would
+   need a shared bus.
+
 ## Go-live checklist
 
 - [ ] `install.sh` run; `systemctl status vlabs caddy` both active
@@ -203,6 +238,6 @@ None of these block a LAN classroom deployment. Ordered by priority.
 - [ ] Pi has network time at boot (or an RTC); DHCP reservation set
 - [ ] A dry run with two devices: join, complete a lab, take the sample exam,
       submit, mark, export
-- [ ] The 1.20.0 load tests run on this Pi model (load/README.md); numbers
+- [ ] The load tests run on this Pi model (load/README.md); numbers
       recorded above
 - [ ] `sudo apt install unattended-upgrades`; journald capped (DEPLOYMENT §1.7)
