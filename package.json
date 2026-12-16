@@ -1,7 +1,7 @@
 {
   "name": "vlabs",
   "version": "1.22.0",
-  "description": "Dynamic lab manual \u2014 repo-level dev tooling (setup/dev/build/lint/format/test) for the server and client workspaces",
+  "description": "Dynamic lab manual — repo-level dev tooling (setup/dev/build/lint/format/test) for the server and client workspaces",
   "private": true,
   "type": "module",
   "scripts": {
@@ -23,10 +23,10 @@
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "eslint": "^9.39.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react": "^7.37.3",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.13.0",
-    "prettier": "^3.9.10"
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3"
   }
 }

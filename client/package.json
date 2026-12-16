@@ -17,13 +17,13 @@
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/poppins": "^5.3.1",
     "dompurify": "^3.5.1",
-    "marked": "^18.4.0",
+    "marked": "^18.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.9.4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",
-    "vite": "^8.4.1"
+    "vite": "^8.4.4"
   }
 }
